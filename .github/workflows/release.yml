@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag like "v1.2.0" to build the plugin zip, publish a GitHub release
-# and update repo.xml (version, download URL and SHA1) on the main branch.
+# Git flow: finish a release (merge into master), tag it like "v1.2.0" and push the tag.
+# This builds the plugin zip, publishes a GitHub release and updates repo.xml
+# (version, download URL and SHA1) on master. Tags that are not on master are refused.
 
 on:
   push:
@@ -11,6 +12,9 @@ on:
 permissions:
   contents: write
 
+env:
+  RELEASE_BRANCH: master
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -19,6 +23,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Check that the tag is on the release branch
+        run: |
+          git fetch origin "$RELEASE_BRANCH"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$RELEASE_BRANCH"; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not on ${RELEASE_BRANCH} - merge the release into ${RELEASE_BRANCH} first"
+            exit 1
+          fi
 
       - name: Check the version
         run: |
@@ -52,10 +64,10 @@ jobs:
             --title "Discogs Collection ${VERSION}" \
             --notes-file notes.md
 
-      - name: Update repo.xml on main
+      - name: Update repo.xml on the release branch
         run: |
-          git fetch origin main
-          git checkout main
+          git checkout "$RELEASE_BRANCH"
+          git reset --hard "origin/$RELEASE_BRANCH"
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${ZIP}"
           perl -pi -e '
             s{(<plugin name="DiscogsCollection" version=")[^"]*}{${1}$ENV{VERSION}};
@@ -66,4 +78,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add repo.xml
           git commit -m "repo.xml: release ${VERSION}" || echo "repo.xml already up to date"
-          git push origin main
+          git push origin "$RELEASE_BRANCH"
