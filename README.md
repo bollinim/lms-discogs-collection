@@ -235,11 +235,19 @@ lms-discogs-collection/
 
 For testing against a mock server, the hidden preference `apiUrl` (in `prefs/plugin/discogs.prefs`) overrides the Discogs API base URL.
 
-### Releasing a new version
+### Branches and releases
 
-1. Update `<version>` in `DiscogsCollection/install.xml` and add a section to `CHANGELOG.md`.
-2. Commit, then tag and push: `git tag v1.2.0 && git push origin main v1.2.0`.
-3. The *Release* workflow checks that the tag matches `install.xml`, builds `DiscogsCollection-<version>.zip`, publishes the GitHub release with the changelog section as notes, and updates `repo.xml` (version, download URL, SHA1) on `main`.
+The repository follows **git flow**: development happens on `develop` (feature branches are merged there), `master` only contains released versions.
+
+1. Start a release branch from `develop` (e.g. `release/1.3.0`), update `<version>` in `DiscogsCollection/install.xml` and add a section to `CHANGELOG.md`.
+2. Finish the release: merge it into `master` (and back into `develop`) and tag it `v1.3.0` on `master`.
+3. Push `master`, `develop` and the tag: `git push origin master develop --tags`.
+4. The *Release* workflow then:
+   - refuses tags that are not on `master`, or that don't match the version in `install.xml`;
+   - builds `DiscogsCollection-<version>.zip` and publishes the GitHub release, with the changelog section as release notes;
+   - updates `repo.xml` (version, download URL, SHA1) with a commit on `master`.
+
+Lyrion's plugin catalogue reads `repo.xml` from `master`: `https://raw.githubusercontent.com/bollinim/lms-discogs-collection/master/repo.xml`.
 
 Translations and pull requests are welcome.
 
