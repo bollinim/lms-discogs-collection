@@ -1,0 +1,137 @@
+# String file for the Discogs collection plugin
+
+PLUGIN_DISCOGS
+	EN	Discogs Collection
+	IT	Collezione Discogs
+
+PLUGIN_DISCOGS_DESC
+	EN	Import your Discogs collection into the music library as (non playable) albums.
+	IT	Importa la tua collezione Discogs nella libreria musicale come album (non riproducibili).
+
+PLUGIN_DISCOGS_RELEASES_PROGRESS
+	EN	Discogs collection
+	IT	Collezione Discogs
+
+PLUGIN_DISCOGS_PROGRESS_READ_COLLECTION
+	EN	Reading Discogs collection...
+	IT	Lettura della collezione Discogs...
+
+PLUGIN_DISCOGS_NOT_PLAYABLE
+	EN	This album is in your Discogs collection: it's a physical copy, there's no audio to play.
+	IT	Questo album fa parte della tua collezione Discogs: è una copia fisica, non c'è audio da riprodurre.
+
+PLUGIN_DISCOGS_TOKEN
+	EN	Personal access token
+	IT	Token di accesso personale
+
+PLUGIN_DISCOGS_TOKEN_DESC
+	EN	Create a token on discogs.com under Settings > Developers ("Generate new token") and paste it here.
+	IT	Crea un token su discogs.com in Impostazioni > Sviluppatori ("Generate new token") e incollalo qui.
+
+PLUGIN_DISCOGS_USERNAME
+	EN	Discogs username
+	IT	Nome utente Discogs
+
+PLUGIN_DISCOGS_USERNAME_DESC
+	EN	Optional: leave empty to use the owner of the token. Fill in another user's name to import their public collection.
+	IT	Facoltativo: lascia vuoto per usare il proprietario del token. Inserisci il nome di un altro utente per importare la sua collezione pubblica.
+
+PLUGIN_DISCOGS_FOLDER
+	EN	Collection folder
+	IT	Cartella della collezione
+
+PLUGIN_DISCOGS_FOLDER_DESC
+	EN	0 = all folders. To import a single folder, enter its numeric ID (it's the number in the folder's URL on discogs.com).
+	IT	0 = tutte le cartelle. Per importare una sola cartella inserisci il suo ID numerico (è il numero nell'indirizzo della cartella su discogs.com).
+
+PLUGIN_DISCOGS_FETCH_TRACKLISTS
+	EN	Tracklists
+	IT	Tracklist
+
+PLUGIN_DISCOGS_FETCH_TRACKLISTS_DESC
+	EN	Discogs only allows 60 requests per minute: with tracklists, the first import takes about one second per record (later imports only fetch new records). Without them, every album gets a single placeholder track.
+	IT	Discogs consente 60 richieste al minuto: con le tracklist il primo import richiede circa un secondo per disco (i successivi scaricano solo i dischi nuovi). Senza, ogni album avrà un'unica traccia segnaposto.
+
+PLUGIN_DISCOGS_FETCH_TRACKLISTS_LABEL
+	EN	Import the complete tracklist of every release
+	IT	Importa la tracklist completa di ogni disco
+
+PLUGIN_DISCOGS_POSITION
+	EN	Track position
+	IT	Posizione delle tracce
+
+PLUGIN_DISCOGS_POSITION_DESC
+	EN	Vinyl sides are mapped to discs (A/B = disc 1, C/D = disc 2...). Optionally keep the original position in the title.
+	IT	I lati dei vinili diventano dischi (A/B = disco 1, C/D = disco 2...). Facoltativamente mantieni la posizione originale nel titolo.
+
+PLUGIN_DISCOGS_POSITION_LABEL
+	EN	Show the Discogs position in the track title (e.g. "B2. Title")
+	IT	Mostra la posizione Discogs nel titolo della traccia (es. "B2. Titolo")
+
+PLUGIN_DISCOGS_GENRE
+	EN	Genre
+	IT	Genere
+
+PLUGIN_DISCOGS_GENRE_DESC
+	EN	Discogs has broad genres (e.g. Rock) and more specific styles (e.g. Prog Rock). Lyrion has no "style" tag: styles can be used as genres, and are always listed in the comment.
+	IT	Discogs ha generi ampi (es. Rock) e stili più specifici (es. Prog Rock). Lyrion non ha un tag "stile": gli stili possono essere usati come generi e sono sempre riportati nel commento.
+
+PLUGIN_DISCOGS_GENRE_GENRES
+	EN	Discogs genres only
+	IT	Solo i generi Discogs
+
+PLUGIN_DISCOGS_GENRE_STYLES
+	EN	Discogs styles only
+	IT	Solo gli stili Discogs
+
+PLUGIN_DISCOGS_GENRE_BOTH
+	EN	Genres and styles
+	IT	Generi e stili
+
+PLUGIN_DISCOGS_STYLE_LABEL
+	EN	Style
+	IT	Stile
+
+PLUGIN_DISCOGS_SORT
+	EN	Artist sorting
+	IT	Ordinamento artisti
+
+PLUGIN_DISCOGS_SORT_DESC
+	EN	Discogs has no sort names. When enabled, people are sorted by last name (ARTISTSORT, ALBUMARTISTSORT, CONDUCTORSORT), groups are left alone. This needs one more request per artist on the first import.
+	IT	Discogs non ha nomi di ordinamento. Se attivo, le persone vengono ordinate per cognome (ARTISTSORT, ALBUMARTISTSORT, CONDUCTORSORT), i gruppi restano invariati. Al primo import serve una richiesta in più per ogni artista.
+
+PLUGIN_DISCOGS_SORT_LABEL
+	EN	Sort people by last name (e.g. "Davis, Miles")
+	IT	Ordina le persone per cognome (es. "Davis, Miles")
+
+PLUGIN_DISCOGS_SUFFIX
+	EN	Album title suffix
+	IT	Suffisso del titolo album
+
+PLUGIN_DISCOGS_SUFFIX_DESC
+	EN	Optional text added to every album title, to tell them apart from your digital albums. {format} is replaced by the format, e.g. "[{format}]" becomes "[Vinyl]".
+	IT	Testo facoltativo aggiunto al titolo di ogni album, per distinguerli dagli album digitali. {format} viene sostituito dal formato, es. "[{format}]" diventa "[Vinyl]".
+
+PLUGIN_DISCOGS_LIBRARY
+	EN	Library
+	IT	Libreria
+
+PLUGIN_DISCOGS_LIBRARY_DESC
+	EN	The collection is checked for changes regularly. You can also start an import now.
+	IT	La collezione viene controllata periodicamente. Puoi anche avviare subito un import.
+
+PLUGIN_DISCOGS_NOTHING_IMPORTED
+	EN	Nothing imported yet.
+	IT	Ancora nulla di importato.
+
+PLUGIN_DISCOGS_RESCAN
+	EN	Import collection now
+	IT	Importa la collezione ora
+
+PLUGIN_DISCOGS_RESCAN_STARTED
+	EN	The import has started: follow its progress in Settings > Information. The albums appear in the library when it's done.
+	IT	Import avviato: puoi seguirne l'avanzamento in Impostazioni > Informazioni. Gli album compariranno in libreria al termine.
+
+PLUGIN_DISCOGS_ONLINE_LIBRARY_DISABLED
+	EN	The "Online Music Library Integration" plugin is disabled: enable it in Settings > Manage Plugins, otherwise nothing will be imported.
+	IT	Il plugin "Online Music Library Integration" è disattivato: attivalo in Impostazioni > Gestione plugin, altrimenti non verrà importato nulla.

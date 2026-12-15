@@ -1,0 +1,150 @@
+package Plugins::DiscogsCollection::Importer;
+
+# Discogs Collection for Lyrion Music Server
+# Copyright (C) 2026 Michele Bollini, Claude
+# Licensed under the GNU General Public License v2 - see LICENSE
+
+# Runs in the scanner: reads the Discogs collection and stores every release
+# as a "virtual" album (non playable tracks) in the Lyrion library.
+
+use strict;
+
+# can't "use base ()", as this would fail if the online library base class is missing
+BEGIN {
+	eval {
+		require Slim::Plugin::OnlineLibraryBase;
+		our @ISA = qw(Slim::Plugin::OnlineLibraryBase);
+	};
+}
+
+use Slim::Music::Import;
+use Slim::Utils::Log;
+use Slim::Utils::Prefs;
+use Slim::Utils::Progress;
+use Slim::Utils::Strings qw(string);
+
+use Plugins::DiscogsCollection::API;
+
+use constant CAN_IMPORTER => (Slim::Utils::Versions->compareVersions($::VERSION, '8.0.0') >= 0);
+
+my $log   = logger('plugin.discogs');
+my $prefs = preferences('plugin.discogs');
+
+sub initPlugin {
+	my $class = shift;
+
+	if (!CAN_IMPORTER || !$class->can('storeTracks')) {
+		$log->warn('Importing the Discogs collection requires Lyrion/Logitech Media Server 8 or later.');
+		return;
+	}
+
+	$class->SUPER::initPlugin(@_);
+}
+
+sub trackUriPrefix { Plugins::DiscogsCollection::API::URI_PREFIX }
+
+sub startScan { if (main::SCANNER) {
+	my $class = shift;
+
+	if (Plugins::DiscogsCollection::API->hasCredentials && !Slim::Music::Import->scanPlaylistsOnly()) {
+		$class->initOnlineTracksTable();
+
+		if ($class->scanCollection()) {
+			$class->deleteRemovedTracks();
+		}
+		else {
+			$log->error('Reading the Discogs collection failed - library left unchanged.');
+		}
+	}
+
+	Slim::Music::Import->endImporter($class);
+} }
+
+sub scanCollection { if (main::SCANNER) {
+	my $class = shift;
+
+	my $progress = Slim::Utils::Progress->new({
+		'type'  => 'importer',
+		'name'  => 'plugin_discogs_releases',
+		'total' => 1,
+		'every' => 1,
+	});
+
+	$progress->update(string('PLUGIN_DISCOGS_PROGRESS_READ_COLLECTION'));
+
+	my $username = Plugins::DiscogsCollection::API->getUsername();
+	if (!$username) {
+		$log->error('Could not find the Discogs username - please check the token in the plugin settings.');
+		$progress->final();
+		return;
+	}
+
+	main::INFOLOG && $log->is_info && $log->info("Reading Discogs collection of $username");
+
+	my $releases = Plugins::DiscogsCollection::API->getCollection($username, sub {
+		my ($page, $pages) = @_;
+		$progress->update(string('PLUGIN_DISCOGS_PROGRESS_READ_COLLECTION') . " ($page/$pages)");
+	});
+
+	if (!$releases) {
+		$progress->final();
+		return;
+	}
+
+	$progress->total(scalar @$releases || 1);
+
+	my $fetchTracklists = $prefs->get('fetchTracklists');
+	my (%seen, $count);
+
+	foreach my $item (@$releases) {
+		my $basic = $item->{basic_information} || next;
+		my $id = $basic->{id} || $item->{id} || next;
+
+		# the same release can be in the collection more than once
+		next if $seen{$id}++;
+
+		$progress->update(($basic->{title} || $id));
+
+		my $details = $fetchTracklists ? Plugins::DiscogsCollection::API->getRelease($id) : undef;
+		my $tracks = Plugins::DiscogsCollection::API->buildTracks($item, $details);
+
+		$class->storeTracks($tracks);
+		$count++;
+
+		Slim::Schema->forceCommit;
+	}
+
+	$progress->final();
+	Slim::Schema->forceCommit;
+
+	# remember what we've imported, so the server can find out whether a rescan is needed
+	Plugins::DiscogsCollection::API->cache->set('collection_state',
+		Plugins::DiscogsCollection::API->collectionState(scalar @$releases, @$releases ? $releases->[0]->{instance_id} : ''),
+		'1y'
+	);
+
+	main::INFOLOG && $log->is_info && $log->info("Imported $count Discogs releases");
+
+	return 1;
+} }
+
+# This code runs in the server, not the scanner
+sub needsUpdate { if (!main::SCANNER) {
+	my ($class, $cb) = @_;
+
+	return $cb->(0) unless Plugins::DiscogsCollection::API->hasCredentials;
+
+	Plugins::DiscogsCollection::API->getCollectionStateAsync(sub {
+		my ($state) = @_;
+
+		# don't trigger a scan if we can't talk to Discogs
+		return $cb->(0) unless $state;
+
+		my $previous = Plugins::DiscogsCollection::API->cache->get('collection_state') || '';
+		main::INFOLOG && $log->is_info && $log->info("Discogs collection state: '$state' (last import: '$previous')");
+
+		$cb->($state ne $previous ? 1 : 0);
+	});
+} }
+
+1;

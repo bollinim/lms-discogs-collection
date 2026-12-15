@@ -1,0 +1,60 @@
+[% PROCESS settings/header.html %]
+
+	[% IF !onlineLibraryEnabled %]
+	<div style="padding: 8px; margin-bottom: 12px; border: 1px solid #c00;">[% "PLUGIN_DISCOGS_ONLINE_LIBRARY_DISABLED" | string %]</div>
+	[% END %]
+
+	[% IF rescanStarted %]
+	<div style="padding: 8px; margin-bottom: 12px; border: 1px solid #090;">[% "PLUGIN_DISCOGS_RESCAN_STARTED" | string %]</div>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_TOKEN" desc="PLUGIN_DISCOGS_TOKEN_DESC" %]
+		<input type="password" class="stdedit" name="pref_token" id="token" value="[% prefs.pref_token | html %]" size="45" autocomplete="off" />
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_USERNAME" desc="PLUGIN_DISCOGS_USERNAME_DESC" %]
+		<input type="text" class="stdedit" name="pref_username" id="username" value="[% prefs.pref_username | html %]" size="30" />
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_FOLDER" desc="PLUGIN_DISCOGS_FOLDER_DESC" %]
+		<input type="text" class="stdedit" name="pref_folderId" id="folderId" value="[% prefs.pref_folderId | html %]" size="12" />
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_FETCH_TRACKLISTS" desc="PLUGIN_DISCOGS_FETCH_TRACKLISTS_DESC" %]
+		<input type="checkbox" name="pref_fetchTracklists" id="fetchTracklists" value="1" [% IF prefs.pref_fetchTracklists %]checked[% END %] />
+		<label for="fetchTracklists">[% "PLUGIN_DISCOGS_FETCH_TRACKLISTS_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_POSITION" desc="PLUGIN_DISCOGS_POSITION_DESC" %]
+		<input type="checkbox" name="pref_positionInTitle" id="positionInTitle" value="1" [% IF prefs.pref_positionInTitle %]checked[% END %] />
+		<label for="positionInTitle">[% "PLUGIN_DISCOGS_POSITION_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_GENRE" desc="PLUGIN_DISCOGS_GENRE_DESC" %]
+		<select class="stdedit" name="pref_genreMode" id="genreMode">
+			<option value="genres" [% IF genreMode == 'genres' %]selected[% END %]>[% "PLUGIN_DISCOGS_GENRE_GENRES" | string %]</option>
+			<option value="styles" [% IF genreMode == 'styles' %]selected[% END %]>[% "PLUGIN_DISCOGS_GENRE_STYLES" | string %]</option>
+			<option value="both" [% IF genreMode == 'both' %]selected[% END %]>[% "PLUGIN_DISCOGS_GENRE_BOTH" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT" desc="PLUGIN_DISCOGS_SORT_DESC" %]
+		<input type="checkbox" name="pref_sortArtists" id="sortArtists" value="1" [% IF prefs.pref_sortArtists %]checked[% END %] />
+		<label for="sortArtists">[% "PLUGIN_DISCOGS_SORT_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_SUFFIX" desc="PLUGIN_DISCOGS_SUFFIX_DESC" %]
+		<input type="text" class="stdedit" name="pref_titleSuffix" id="titleSuffix" value="[% prefs.pref_titleSuffix | html %]" size="20" />
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_LIBRARY" desc="PLUGIN_DISCOGS_LIBRARY_DESC" %]
+		[% IF stats && (stats.albums || stats.tracks) %]
+			<div>[% "ALBUMS" | string %][% "COLON" | string %] [% stats.albums %] &nbsp; [% "SONGS" | string %][% "COLON" | string %] [% stats.tracks %]</div>
+		[% ELSE %]
+			<div>[% "PLUGIN_DISCOGS_NOTHING_IMPORTED" | string %]</div>
+		[% END %]
+		<br/>
+		<input type="submit" name="rescan" class="stdclick" value="[% "PLUGIN_DISCOGS_RESCAN" | string %]" [% IF scanning %]disabled[% END %] />
+	[% END %]
+
+[% PROCESS settings/footer.html %]

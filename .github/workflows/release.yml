@@ -1,0 +1,69 @@
+name: Release
+
+# Push a tag like "v1.2.0" to build the plugin zip, publish a GitHub release
+# and update repo.xml (version, download URL and SHA1) on the main branch.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! grep -q "<version>${VERSION}</version>" DiscogsCollection/install.xml; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match <version> in DiscogsCollection/install.xml"
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "ZIP=DiscogsCollection-${VERSION}.zip" >> "$GITHUB_ENV"
+
+      - name: Build the zip
+        run: |
+          zip -r -X "$ZIP" DiscogsCollection -x '*.DS_Store'
+          echo "SHA=$(sha1sum "$ZIP" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Extract the release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Version ${VERSION}" > notes.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" \
+            --title "Discogs Collection ${VERSION}" \
+            --notes-file notes.md
+
+      - name: Update repo.xml on main
+        run: |
+          git fetch origin main
+          git checkout main
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${ZIP}"
+          perl -pi -e '
+            s{(<plugin name="DiscogsCollection" version=")[^"]*}{${1}$ENV{VERSION}};
+            s{<url>[^<]*</url>}{<url>'"$URL"'</url>};
+            s{<sha>[^<]*</sha>}{<sha>$ENV{SHA}</sha>};
+          ' repo.xml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo.xml
+          git commit -m "repo.xml: release ${VERSION}" || echo "repo.xml already up to date"
+          git push origin main

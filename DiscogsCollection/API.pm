@@ -1,0 +1,644 @@
+package Plugins::DiscogsCollection::API;
+
+# Discogs Collection for Lyrion Music Server
+# Copyright (C) 2026 Michele Bollini, Claude
+# Licensed under the GNU General Public License v2 - see LICENSE
+
+# Discogs collection -> Lyrion library
+# Shared helpers: Discogs API access (sync for the scanner, async for the server)
+# and conversion of Discogs releases into Lyrion track attributes.
+
+use strict;
+use utf8;
+
+use Digest::MD5 qw(md5_hex);
+use HTTP::Date ();
+use JSON::XS ();
+use Time::HiRes ();
+use URI::Escape qw(uri_escape_utf8);
+
+use Slim::Utils::Cache;
+use Slim::Utils::Log;
+use Slim::Utils::Prefs;
+
+use constant URI_PREFIX    => 'discogs://';
+use constant PER_PAGE      => 100;
+use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated requests/minute
+use constant RELEASE_TTL   => '180 days';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.2 +https://github.com/bollinim/lms-discogs-collection';
+
+my $log = Slim::Utils::Log->addLogCategory({
+	category     => 'plugin.discogs',
+	defaultLevel => 'WARN',
+	description  => 'PLUGIN_DISCOGS',
+});
+
+my $prefs = preferences('plugin.discogs');
+
+$prefs->init({
+	username        => '',
+	token           => '',
+	folderId        => 0,
+	fetchTracklists => 1,
+	useStyles       => 0,     # old setting, replaced by genreMode
+	genreMode       => '',    # genres | styles | both
+	sortArtists     => 1,
+	positionInTitle => 0,
+	titleSuffix     => '',
+	apiUrl          => 'https://api.discogs.com',   # hidden, for testing only
+});
+
+my $cache;
+my $json = JSON::XS->new->utf8;
+my $lastCall = 0;
+
+sub cache { $cache ||= Slim::Utils::Cache->new('discogs', 1) }
+
+sub hasCredentials { $prefs->get('token') ? 1 : 0 }
+
+# Settings which change the way albums are imported. When they change, a rescan is needed.
+sub prefsSignature {
+	return md5_hex(join('|', (map { defined $prefs->get($_) ? $prefs->get($_) : '' }
+		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists)), genreMode()));
+}
+
+sub genreMode {
+	return $prefs->get('genreMode') || ($prefs->get('useStyles') ? 'styles' : 'genres');
+}
+
+sub collectionState {
+	my ($class, $count, $latestInstance) = @_;
+	return join('|', $count || 0, $latestInstance || '', $class->prefsSignature);
+}
+
+sub _url {
+	my ($path, $query) = @_;
+	my $base = $prefs->get('apiUrl') || 'https://api.discogs.com';
+	$base =~ s{/+$}{};
+	my $url = $base . $path;
+	if ($query && %$query) {
+		$url .= '?' . join('&', map { $_ . '=' . uri_escape_utf8($query->{$_}) } sort keys %$query);
+	}
+	return $url;
+}
+
+sub _headers {
+	return (
+		'User-Agent'    => USER_AGENT,
+		'Accept'        => 'application/vnd.discogs.v2.discogs+json',
+		'Authorization' => 'Discogs token=' . ($prefs->get('token') || ''),
+	);
+}
+
+sub _collectionPath {
+	my ($username) = @_;
+	my $folder = $prefs->get('folderId') || 0;
+	$folder =~ s/\D//g;
+	$folder ||= 0;
+	return '/users/' . uri_escape_utf8($username) . "/collection/folders/$folder/releases";
+}
+
+# ---------------------------------------------------------------------------
+# Synchronous API - only to be used in the scanner process
+# ---------------------------------------------------------------------------
+
+sub _syncGet { if (main::SCANNER) {
+	my ($class, $path, $query) = @_;
+
+	require Slim::Networking::SimpleSyncHTTP;
+
+	my $url = _url($path, $query);
+
+	foreach my $attempt (1..5) {
+		# stay below the Discogs rate limit
+		my $wait = $lastCall + MIN_INTERVAL - Time::HiRes::time();
+		Time::HiRes::sleep($wait) if $wait > 0;
+		$lastCall = Time::HiRes::time();
+
+		main::INFOLOG && $log->is_info && $log->info("GET $url");
+		my $http = Slim::Networking::SimpleSyncHTTP->new({ timeout => 30 })->get($url, _headers());
+		my $code = $http->code || 0;
+
+		if ($code == 200) {
+			my $result = eval { $json->decode($http->content) };
+			if ($@ || !$result) {
+				$log->error("Invalid response from Discogs for $path: $@");
+				return;
+			}
+
+			# slow down when the remaining quota is low
+			my $remaining = $http->headers ? $http->headers->header('X-Discogs-Ratelimit-Remaining') : undef;
+			if (defined $remaining && $remaining =~ /^\d+$/ && $remaining < 5) {
+				main::INFOLOG && $log->is_info && $log->info("Rate limit almost reached ($remaining left) - pausing");
+				sleep(15);
+			}
+
+			return $result;
+		}
+		elsif ($code == 429) {
+			$log->warn("Discogs rate limit hit - waiting before retrying ($attempt)");
+			sleep(20 * $attempt);
+		}
+		elsif (!$code || $code >= 500) {
+			$log->warn("Discogs request failed ($code " . ($http->error || '') . ") - retrying ($attempt)");
+			sleep(5 * $attempt);
+		}
+		else {
+			$log->error("Discogs request failed for $path: $code " . ($http->mess || $http->error || ''));
+			return;
+		}
+	}
+
+	$log->error("Giving up on Discogs request $path");
+	return;
+} }
+
+sub getUsername { if (main::SCANNER) {
+	my ($class) = @_;
+
+	my $username = $prefs->get('username');
+	return $username if $username;
+
+	if (my $cached = $class->cache->get('identity_' . md5_hex($prefs->get('token') || ''))) {
+		return $cached;
+	}
+
+	my $identity = $class->_syncGet('/oauth/identity') || {};
+	if ($username = $identity->{username}) {
+		$class->cache->set('identity_' . md5_hex($prefs->get('token') || ''), $username, '30 days');
+	}
+
+	return $username;
+} }
+
+# returns an arrayref of collection items, or undef if anything went wrong
+sub getCollection { if (main::SCANNER) {
+	my ($class, $username, $progressCb) = @_;
+
+	my $path = _collectionPath($username);
+	my @releases;
+	my ($page, $pages) = (1, 1);
+
+	do {
+		my $result = $class->_syncGet($path, {
+			page       => $page,
+			per_page   => PER_PAGE,
+			sort       => 'added',
+			sort_order => 'desc',
+		});
+
+		return unless $result && ref $result eq 'HASH' && ref $result->{releases} eq 'ARRAY';
+
+		push @releases, @{ $result->{releases} };
+		$pages = ($result->{pagination} && $result->{pagination}->{pages}) || 1;
+		$progressCb->($page, $pages) if $progressCb;
+		$page++;
+	} while ($page <= $pages);
+
+	return \@releases;
+} }
+
+sub getRelease { if (main::SCANNER) {
+	my ($class, $id) = @_;
+
+	# v2: includes the credits (extraartists)
+	my $cacheKey = 'release2_' . $id;
+	if (my $cached = $class->cache->get($cacheKey)) {
+		return $cached;
+	}
+
+	my $release = $class->_syncGet("/releases/$id") || return;
+
+	# only keep what we need
+	my $slim = {
+		id        => $release->{id},
+		title     => $release->{title},
+		year      => $release->{year},
+		artists   => $release->{artists},
+		genres    => $release->{genres},
+		styles    => $release->{styles},
+		tracklist => $release->{tracklist},
+		extraartists => $release->{extraartists},
+		cover     => _primaryImage($release->{images}),
+	};
+
+	$class->cache->set($cacheKey, $slim, RELEASE_TTL);
+	return $slim;
+} }
+
+# Is this artist a person (as opposed to a group)? Needed to build "Lastname, Firstname" sort names.
+sub getArtistInfo { if (main::SCANNER) {
+	my ($class, $id) = @_;
+
+	my $cacheKey = 'artist_' . $id;
+	my $cached = $class->cache->get($cacheKey);
+	return $cached if $cached;
+
+	my $artist = $class->_syncGet("/artists/$id");
+
+	my $info = { person => 0 };
+	if ($artist) {
+		my $isGroup = $artist->{members} && ref $artist->{members} eq 'ARRAY' && @{ $artist->{members} };
+		my $isMember = $artist->{groups} && ref $artist->{groups} eq 'ARRAY' && @{ $artist->{groups} };
+		$info->{person} = (!$isGroup && ($artist->{realname} || $isMember)) ? 1 : 0;
+	}
+
+	# don't hammer the API for artists which failed to load
+	$class->cache->set($cacheKey, $info, $artist ? '1y' : '30 days');
+	return $info;
+} }
+
+my %sortNameCache;
+
+# "Miles Davis" -> "Davis, Miles"; groups and stage names are left alone
+sub artistSortName {
+	my ($class, $name, $id) = @_;
+
+	return $name unless main::SCANNER && $prefs->get('sortArtists') && $id && $name;
+
+	my $key = "$id|$name";
+	return $sortNameCache{$key} if exists $sortNameCache{$key};
+
+	my $sort = $name;
+	my @words = split /\s+/, $name;
+
+	if ( @words > 1 && $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i && $name !~ /^various/i ) {
+		my $info = $class->getArtistInfo($id) || {};
+
+		if ($info->{person}) {
+			my $last = pop @words;
+
+			# Sammy Davis Jr. -> "Davis Jr., Sammy"
+			if (@words > 1 && $last =~ /^(?:Jr\.?|Sr\.?|II|III|IV)$/i) {
+				$last = pop(@words) . " $last";
+			}
+
+			$sort = "$last, " . join(' ', @words);
+		}
+	}
+
+	return $sortNameCache{$key} = $sort;
+}
+
+sub _primaryImage {
+	my ($images) = @_;
+	return unless $images && ref $images eq 'ARRAY' && @$images;
+	my ($primary) = grep { ($_->{type} || '') eq 'primary' } @$images;
+	$primary ||= $images->[0];
+	return $primary->{uri};
+}
+
+# ---------------------------------------------------------------------------
+# Asynchronous API - for use in the server
+# ---------------------------------------------------------------------------
+
+sub _asyncGet {
+	my ($class, $path, $query, $cb) = @_;
+
+	require Slim::Networking::SimpleAsyncHTTP;
+
+	Slim::Networking::SimpleAsyncHTTP->new(
+		sub {
+			my $http = shift;
+			my $result = eval { $json->decode($http->content) };
+			$log->error("Invalid response from Discogs: $@") if $@;
+			$cb->($result);
+		},
+		sub {
+			my ($http, $error) = @_;
+			$log->warn("Discogs request failed: " . ($error || ''));
+			$cb->();
+		},
+		{ timeout => 30 },
+	)->get(_url($path, $query), _headers());
+}
+
+sub getUsernameAsync {
+	my ($class, $cb) = @_;
+
+	if (my $username = $prefs->get('username')) {
+		return $cb->($username);
+	}
+
+	$class->_asyncGet('/oauth/identity', undef, sub {
+		my $identity = shift || {};
+		$cb->($identity->{username});
+	});
+}
+
+# get number of items and the latest addition, to find out whether we need a rescan
+sub getCollectionStateAsync {
+	my ($class, $cb) = @_;
+
+	$class->getUsernameAsync(sub {
+		my $username = shift || return $cb->();
+
+		$class->_asyncGet(_collectionPath($username), {
+			page       => 1,
+			per_page   => 1,
+			sort       => 'added',
+			sort_order => 'desc',
+		}, sub {
+			my $result = shift;
+			return $cb->() unless $result && ref $result eq 'HASH' && $result->{pagination};
+
+			my $latest = ($result->{releases} && $result->{releases}->[0]) ? $result->{releases}->[0]->{instance_id} : '';
+			$cb->($class->collectionState($result->{pagination}->{items}, $latest), $username);
+		});
+	});
+}
+
+# ---------------------------------------------------------------------------
+# Conversion of Discogs data into Lyrion track attributes
+# ---------------------------------------------------------------------------
+
+# "Prince (2)" -> "Prince", use "Artist Name Variation" if requested
+sub cleanArtistName {
+	my ($class, $name) = @_;
+	return '' unless defined $name;
+	$name =~ s/\s+\(\d+\)$//;
+	$name =~ s/^\s+|\s+$//g;
+	return $name;
+}
+
+sub _artistList {
+	my ($class, $artists) = @_;
+	return ([], [], []) unless $artists && ref $artists eq 'ARRAY';
+
+	my (@names, @ids, @sorts, %seen);
+	foreach (@$artists) {
+		my $name = $class->cleanArtistName($_->{name});
+		next if !$name || $seen{lc $name}++;
+		push @names, $name;
+		push @ids, $_->{id} ? 'discogs:artist:' . $_->{id} : undef;
+		push @sorts, $class->artistSortName($name, $_->{id});
+	}
+	return (\@names, \@ids, \@sorts);
+}
+
+sub _isVarious {
+	my ($names) = @_;
+	return scalar(@$names) == 1 && $names->[0] =~ /^various( artists)?$/i;
+}
+
+# "4:35" / "1:02:03" -> seconds
+sub parseDuration {
+	my ($class, $duration) = @_;
+	return unless $duration && $duration =~ /^[\d:]+$/;
+	my $secs = 0;
+	$secs = $secs * 60 + $_ for split /:/, $duration;
+	return $secs || undef;
+}
+
+# work out the medium (disc/record) from a Discogs track position
+#   A1, B2       -> record 1 (sides A/B), C1, D2 -> record 2, ...
+#   1-3, CD2-4   -> disc 1 / disc 2
+sub mediumFromPosition {
+	my ($class, $position) = @_;
+	return 1 unless defined $position && length $position;
+
+	if ($position =~ /^(?:[A-Z]{2,3})?(\d+)[-.](\d+)/i) {
+		return $1 || 1;
+	}
+	elsif ($position =~ /^([A-Z])\1?(?:\d|$|\.)/i) {
+		# double letters like "AA" are usually the flip side of a single
+		my $side = ord(uc $1) - ord('A');
+		$side = 1 if $position =~ /^AA/i;
+		return int($side / 2) + 1;
+	}
+
+	return 1;
+}
+
+sub _flattenTracklist {
+	my ($tracklist) = @_;
+	my @tracks;
+
+	foreach my $track (@{ $tracklist || [] }) {
+		my $type = $track->{type_} || 'track';
+
+		if ($type eq 'track') {
+			push @tracks, $track;
+		}
+		elsif ($type eq 'index') {
+			if (defined $track->{position} && length $track->{position}) {
+				push @tracks, $track;
+			}
+			else {
+				push @tracks, map { { %$_, title => ($track->{title} ? "$track->{title}: " : '') . ($_->{title} || '') } } @{ $track->{sub_tracks} || [] };
+			}
+		}
+		# "heading" entries are just section titles - skip them
+	}
+
+	return @tracks;
+}
+
+sub _formatInfo {
+	my ($basic) = @_;
+
+	my @formats = @{ $basic->{formats} || [] };
+	my $main = @formats ? $formats[0]->{name} : '';
+
+	my %descriptions = map { lc($_) => $_ } map { @{ $_->{descriptions} || [] } } @formats;
+
+	my $releaseType;
+	foreach (qw(Album EP Single Compilation Mini-Album Maxi-Single)) {
+		if ($descriptions{lc $_}) {
+			$releaseType = $_;
+			last;
+		}
+	}
+	$releaseType = 'EP' if $releaseType && $releaseType eq 'Mini-Album';
+	$releaseType = 'Single' if $releaseType && $releaseType eq 'Maxi-Single';
+
+	my $formatText = join(' + ', map {
+		my $f = $_;
+		join(', ', grep { $_ } ($f->{qty} && $f->{qty} > 1 ? "$f->{qty}×$f->{name}" : $f->{name}), @{ $f->{descriptions} || [] });
+	} @formats);
+
+	return ($main, $releaseType, $formatText, \%descriptions);
+}
+
+sub _differs {
+	my ($names, $sorts) = @_;
+	return grep { ($names->[$_] || '') ne ($sorts->[$_] || '') } 0..$#$names;
+}
+
+# Does a release credit apply to the track at index $i?
+# $spec is Discogs' "tracks" field, eg. "A1 to A3, B2" - empty means all tracks
+sub _appliesTo {
+	my ($spec, $i, $positions) = @_;
+
+	return 1 unless defined $spec && $spec =~ /\S/;
+
+	my $position = lc($positions->[$i] || '');
+	my %index;
+	for (my $j = $#$positions; $j >= 0; $j--) {
+		$index{ lc $positions->[$j] } = $j if length $positions->[$j];
+	}
+
+	foreach my $part (split /\s*,\s*/, $spec) {
+		$part =~ s/^\s+|\s+$//g;
+
+		if ($part =~ /^(.+?)\s+to\s+(.+)$/i) {
+			my ($from, $to) = ($index{lc $1}, $index{lc $2});
+			return 1 if defined $from && defined $to && $i >= $from && $i <= $to;
+		}
+		elsif (length $position && lc($part) eq $position) {
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+# Build the track attributes for one collection item
+sub buildTracks {
+	my ($class, $item, $details) = @_;
+
+	my $basic = $item->{basic_information} || {};
+	my $releaseId = $basic->{id} || $item->{id} || return [];
+
+	my ($mainFormat, $releaseType, $formatText, $descriptions) = _formatInfo($basic);
+
+	my $albumTitle = ($details && $details->{title}) || $basic->{title} || "Discogs #$releaseId";
+	if (my $suffix = $prefs->get('titleSuffix')) {
+		$suffix =~ s/\{format\}/$mainFormat/gi;
+		$albumTitle .= $suffix =~ /^\s/ ? $suffix : " $suffix";
+	}
+
+	my ($albumArtists, $albumArtistIds, $albumArtistSorts) = $class->_artistList(($details && $details->{artists}) || $basic->{artists});
+	my $isCompilation = _isVarious($albumArtists) ? 1 : 0;
+
+	# Lyrion has no "style" tag: styles can be used as genres, and are always listed in the comment
+	my @discogsGenres = @{ ($details && $details->{genres}) || $basic->{genres} || [] };
+	my @discogsStyles = @{ ($details && $details->{styles}) || $basic->{styles} || [] };
+
+	my $genreMode = genreMode();
+	my @genres = $genreMode eq 'styles' ? @discogsStyles
+	           : $genreMode eq 'both'   ? (@discogsGenres, @discogsStyles)
+	           : @discogsGenres;
+	@genres = @discogsGenres unless @genres;
+
+	my %seenGenre;
+	@genres = grep { $_ && !$seenGenre{lc $_}++ } @genres;
+
+	my $year = ($details && $details->{year}) || $basic->{year};
+	my $cover = ($details && $details->{cover}) || $basic->{cover_image} || $basic->{thumb};
+	$cover = undef if $cover && $cover =~ /spacer\.gif/;
+
+	my $timestamp = $item->{date_added} ? HTTP::Date::str2time($item->{date_added}) : undef;
+
+	my $label = $basic->{labels} && $basic->{labels}->[0];
+	my $comment = join(' · ', grep { $_ } $formatText,
+		$label ? join(' – ', grep { $_ && $_ ne 'none' } $label->{name}, $label->{catno}) : '',
+		@discogsStyles ? Slim::Utils::Strings::string('PLUGIN_DISCOGS_STYLE_LABEL') . ': ' . join(', ', @discogsStyles) : '',
+		"discogs.com/release/$releaseId");
+
+	my %album = (
+		ALBUM        => $albumTitle,
+		ALBUM_EXTID  => 'discogs:album:' . $releaseId,
+		YEAR         => $year || undef,
+		GENRE        => @genres ? [ @genres ] : undef,
+		COVER        => $cover,
+		AUDIO        => 1,
+		CONTENT_TYPE => 'dsc',
+		TIMESTAMP    => $timestamp,
+		COMMENT      => $comment,
+		RELEASETYPE  => $releaseType,
+	);
+
+	if ($isCompilation) {
+		$album{COMPILATION} = 1;
+	}
+	elsif (@$albumArtists) {
+		$album{ALBUMARTIST} = [ @$albumArtists ];
+		$album{ALBUMARTISTSORT} = [ @$albumArtistSorts ] if _differs($albumArtists, $albumArtistSorts);
+	}
+
+	my @discogsTracks = $details ? _flattenTracklist($details->{tracklist}) : ();
+
+	# no tracklist available: one placeholder track for the whole album
+	if (!@discogsTracks) {
+		@discogsTracks = ({ position => '', title => $albumTitle });
+	}
+
+	# number the tracks per medium
+	my %counter;
+	my @mediums = map { $class->mediumFromPosition($_->{position}) } @discogsTracks;
+	my %distinct = map { $_ => 1 } @mediums;
+	my $mediumCount = scalar keys %distinct;
+
+	# renumber mediums to be consecutive (eg. a release with only C/D sides)
+	my %mediumMap;
+	my $n = 0;
+	$mediumMap{$_} = ++$n for sort { $a <=> $b } keys %distinct;
+
+	# credits for the whole release (eg. the conductor), possibly limited to some tracks
+	my @positions = map { $_->{position} || '' } @discogsTracks;
+	my @releaseCredits = grep { ($_->{role} || '') =~ /\bConductor\b/i } @{ ($details && $details->{extraartists}) || [] };
+
+	my @tracks;
+	for (my $i = 0; $i < @discogsTracks; $i++) {
+		my $t = $discogsTracks[$i];
+		my $disc = $mediumMap{ $mediums[$i] };
+		my $trackNum = ++$counter{$disc};
+
+		my $title = defined $t->{title} && length $t->{title} ? $t->{title} : 'Track ' . ($i + 1);
+		if ($prefs->get('positionInTitle') && $t->{position}) {
+			$title = "$t->{position}. $title";
+		}
+
+		my ($trackArtists, $trackArtistIds, $trackArtistSorts) = $class->_artistList($t->{artists});
+		if (!@$trackArtists) {
+			($trackArtists, $trackArtistIds, $trackArtistSorts) = ($albumArtists, $albumArtistIds, $albumArtistSorts);
+		}
+
+		my @conductors = (
+			(grep { _appliesTo($_->{tracks}, $i, \@positions) } @releaseCredits),
+			(grep { ($_->{role} || '') =~ /\bConductor\b/i } @{ $t->{extraartists} || [] }),
+		);
+		my ($conductors, undef, $conductorSorts) = $class->_artistList(\@conductors);
+
+		my $url = URI_PREFIX . "release/$releaseId/" . ($i + 1) . '.dsc';
+
+		my $attributes = {
+			%album,
+			url      => $url,
+			EXTID    => $url,
+			TITLE    => $title,
+			TRACKNUM => $trackNum,
+			SECS     => $class->parseDuration($t->{duration}),
+		};
+
+		if (@$trackArtists && !_isVarious($trackArtists)) {
+			$attributes->{ARTIST} = [ @$trackArtists ];
+			$attributes->{ARTISTSORT} = [ @$trackArtistSorts ] if _differs($trackArtists, $trackArtistSorts);
+			$attributes->{ARTIST_EXTID} = [ @$trackArtistIds ] unless grep { !defined $_ } @$trackArtistIds;
+		}
+		elsif (@$albumArtists) {
+			$attributes->{ARTIST} = [ @$albumArtists ];
+			$attributes->{ARTISTSORT} = [ @$albumArtistSorts ] if _differs($albumArtists, $albumArtistSorts);
+		}
+
+		if (@$conductors) {
+			$attributes->{CONDUCTOR} = [ @$conductors ];
+			$attributes->{CONDUCTORSORT} = [ @$conductorSorts ] if _differs($conductors, $conductorSorts);
+		}
+
+		if ($mediumCount > 1) {
+			$attributes->{DISC}  = $disc;
+			$attributes->{DISCC} = $mediumCount;
+		}
+
+		# don't pass undefined values
+		delete $attributes->{$_} for grep { !defined $attributes->{$_} } keys %$attributes;
+
+		push @tracks, $attributes;
+	}
+
+	return \@tracks;
+}
+
+1;
