@@ -9,7 +9,7 @@
 
 	<version>1.6.0</version>
 	<description>PLUGIN_DISCOGS_DESC</description>
-	<creator>Michele Bollini, Claude</creator>
+	<creator>Michele Bollini</creator>
 	<homepageURL>https://github.com/bollinim/lms-discogs-collection</homepageURL>
 	<defaultState>enabled</defaultState>
 	<icon>plugins/DiscogsCollection/html/images/icon.png</icon>
