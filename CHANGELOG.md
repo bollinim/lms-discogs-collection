@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.6.0] - 2026-12-15
+
+- Clickable links in the track and album info: web addresses stored by Custom Tag Importer (`WWW`, `URL_DISCOGS_RELEASE_SITE`, `DISCOGS_ARTIST_LINK`…), for your files and for the Discogs albums, with the display names configured in Custom Tag Importer. Without Custom Tag Importer, Discogs albums get a link to their release page. Links open in the browser in Material and in the web interface.
+
+## [1.5.0] - 2026-12-15
+
+- Composers: credits "Composed By", "Written-By" and "Music By" fill the `COMPOSER` role (with sort names), per track.
+- Orchestras, ensembles and choirs (credits "Orchestra", "Ensemble", "Choir", "Chorus") fill the `BAND` role.
+- Classical releases (genre *Classical*): the composer is no longer used as album artist, the performers are (unless Discogs lists only the composer). Can be disabled in the settings.
+
+## [1.4.0] - 2026-12-15
+
+- Custom Tag Importer: the Discogs albums now get every custom tag listed in Custom Tag Importer for which Discogs has data, using the tag names of the Discogs script for Mp3tag: `STYLE`, `WWW`, `URL_DISCOGS_RELEASE_SITE`, `DISCOGS_RELEASE_ID`, `LABEL`, `CATALOGNUMBER`, `COUNTRY`, `DISCOGS_DATE`, `BARCODE`, `MEDIA`, `PRODUCER`, `ENGINEER`, `MIXER`, `LYRICIST`, `ENSEMBLE`, `DISCOGS_ORIGINAL_TRACK_NUMBER`, `DISCOGS_ARTIST_LINK`, `DISCOGS_LABEL_LINK` and more.
+- Changing the list of tags in Custom Tag Importer no longer needs a new Discogs import: a Custom Tag Importer rescan is enough.
+- Fixed: releases without images lost their other details (country, release date, barcodes).
+- After the update, the first import downloads every release again (to read country, date and barcodes).
+
+## [1.3.0] - 2026-12-15
+
+- Custom Tag Importer integration: Discogs styles and the release page address are available as custom tags (default `STYLE` and `WWW`, configurable), for track info, browsing menus and filters. The tags are restored automatically after every Custom Tag Importer scan.
+
 ## [1.2.0] - 2026-12-15
 
 - Plugin renamed from `Discogs` to `DiscogsCollection`, to avoid clashes with other Discogs plugins in the Lyrion plugin catalogue. Settings, cache and imported albums are kept; remove the old `Discogs` folder when upgrading.

@@ -15,9 +15,12 @@ The imported albums are **not playable**, because they are physical media. If yo
 - Cover art, year, label, catalogue number and format (e.g. `2×Vinyl, LP, Album`).
 - Discogs **genres** and/or **styles** imported as Lyrion genres (multiple genres per album).
 - **Album artist / track artist** handling, including *Various Artists* compilations with per-track artists.
-- **Conductor** credits (`CONDUCTOR`), also when Discogs limits a credit to some tracks (e.g. `C1 to D1a`).
+- **Composer**, **conductor** and **orchestra** credits (`COMPOSER`, `CONDUCTOR`, `BAND`), also when Discogs limits a credit to some tracks (e.g. `C1 to D1a`).
+- **Classical music**: the composer is not used as album artist, the performers are.
 - **Sort names** (`ARTISTSORT`, `ALBUMARTISTSORT`, `CONDUCTORSORT`): people are sorted by last name ("Davis, Miles", "Beethoven, Ludwig van"), groups are left alone ("Pink Floyd").
 - Discogs name disambiguation suffixes are removed ("Prince (2)" → "Prince").
+- **Custom Tag Importer** integration: the Discogs albums get the custom tags you use for your files (`STYLE`, `WWW`, `LABEL`, `CATALOGNUMBER`, `COUNTRY`, `PRODUCER`…), with the tag names of the Discogs script for Mp3tag.
+- **Clickable links** in the track and album info (Discogs release page, and any web address stored by Custom Tag Importer, also for your files).
 - Optional album title suffix (e.g. `[{format}]` → "The Wall [Vinyl]") to tell physical copies apart from your digital albums.
 - **Incremental updates**: Lyrion checks your collection regularly. Only new records are downloaded, and records you removed from Discogs disappear from the library.
 - Respects the Discogs API rate limit, and caches release data locally.
@@ -99,7 +102,10 @@ In Lyrion: **Settings → Plugins → Discogs Collection** (or the plugin's sett
 | **Tracklists** | Import the full tracklist of each release. If disabled, each album gets a single placeholder track, which makes the import much faster. |
 | **Track position** | Optionally keep the Discogs position in the track title (e.g. `B2. Title`). |
 | **Genre** | *Discogs genres only*, *Discogs styles only*, or *Genres and styles*. |
+| **Composers and performers** | For classical releases, don't use the composer as album artist (see [How Discogs data is mapped](#how-discogs-data-is-mapped)). |
 | **Artist sorting** | Sort people by last name (fills `ARTISTSORT`, `ALBUMARTISTSORT` and `CONDUCTORSORT`). |
+| **Links** | Show web addresses as clickable links in the track and album info (see [Clickable links](#clickable-links)). |
+| **Custom Tag Importer** | Additional tag names for the Discogs styles (default `STYLE`) and the address of the release page (default `WWW`). All other tags follow the list configured in Custom Tag Importer (see below). |
 | **Album title suffix** | Optional text appended to every album title. `{format}` is replaced by the main format, e.g. `[{format}]` → `[Vinyl]`. |
 | **Import collection now** | Starts an import right away. Progress is shown in **Settings → Information**. |
 
@@ -119,7 +125,9 @@ In the settings of the **Online Music Library Integration** plugin, make sure *D
 | Release artists | `ALBUMARTIST` (+ `ALBUMARTISTSORT`) |
 | "Various" release artist | `COMPILATION = 1` |
 | Track artists (if any, otherwise release artists) | `ARTIST` / track artist (+ `ARTISTSORT`) |
+| Credits with role *Composed By*, *Written-By*, *Music By* | `COMPOSER` (+ `COMPOSERSORT`) |
 | Credits with role *Conductor* | `CONDUCTOR` (+ `CONDUCTORSORT`) |
+| Credits with role *Orchestra*, *Ensemble*, *Choir*, *Chorus* | `BAND` |
 | Year | `YEAR` |
 | Genres / styles | `GENRE` (multiple values, see settings) |
 | Format descriptions *Album, EP, Single, Compilation* | `RELEASETYPE` |
@@ -131,7 +139,54 @@ In the settings of the **Online Music Library Integration** plugin, make sure *D
 
 Tracks use the content type **`dsc`** and URLs of the form `discogs://release/<release id>/<n>.dsc`.
 
+**About classical releases:** Discogs often lists the composer, the conductor and the orchestra all as main artists of a classical release (e.g. *Beethoven – Karajan, Berliner Philharmoniker*). For releases with the genre *Classical*, artists credited as composers are left out of the album artists: the album artist is the performers (*Karajan, Berliner Philharmoniker*), Beethoven gets the `COMPOSER` role. If Discogs lists only the composer, he stays album artist, so the album doesn't end up under *No Artist*. Outside classical music nobody is removed: a songwriter credited as *Written-By* who is also the main artist stays album artist.
+
 **About sort names:** Discogs has no sort names, so they are derived. An artist is treated as a person when Discogs lists a real name or group memberships and no members. Groups, names with `&`/`and`, and stage names starting with *The*, *DJ*, *MC*, … are never inverted. Suffixes like *Jr.* are kept with the last name ("Davis Jr., Sammy").
+
+---
+
+## Custom Tag Importer
+
+[Custom Tag Importer](https://github.com/AF-1/lms-customtagimporter) (CTI) makes extra tags of your music files available in Lyrion, e.g. `STYLE` or `WWW`, for track info, browse menus, filters and other plugins.
+
+CTI reads tags from files, so it can't see the Discogs albums. This plugin fills them in instead: for **every tag in CTI's list of custom tags** for which Discogs has data, the Discogs albums get a value, just like your files. The names follow the Discogs script for Mp3tag, so files tagged with it and Discogs albums end up under the same tags.
+
+| Tag names | Discogs data |
+|---|---|
+| `STYLE`, `STYLES` | Discogs styles, one value each |
+| `WWW`, `URL_DISCOGS_RELEASE_SITE` | Release page, e.g. `https://www.discogs.com/release/1234` |
+| `DISCOGS_RELEASE_ID` | Release ID |
+| `LABEL`, `DISCOGS_LABEL`, `PUBLISHER`, `ORGANIZATION` | Label(s) |
+| `CATALOGNUMBER`, `CATALOG #`, `CATALOGID`, `DISCOGS_CATALOG` | Catalogue number(s) |
+| `DISCOGS_LABEL_LINK` | Label page(s) on Discogs |
+| `DISCOGS_ARTIST_NAME` | Release artist(s), without Discogs suffixes |
+| `DISCOGS_ARTIST_LINK` | Artist page(s) on Discogs |
+| `COUNTRY`, `RELEASECOUNTRY`, `DISCOGS_COUNTRY` | Country of release |
+| `DISCOGS_DATE`, `DISCOGS_RELEASED` | Release date, e.g. `1979-11-30` or `1979` |
+| `MEDIA`, `MEDIATYPE` | Main format, e.g. `Vinyl` |
+| `BARCODE`, `UPC` | Barcode(s) |
+| `PRODUCER` | Producer / co-producer credits |
+| `ENGINEER` | Engineer and *Recorded By* credits |
+| `MIXER` | *Mixed By* credits |
+| `LYRICIST` | *Lyrics By* credits |
+| `ENSEMBLE` | Orchestra, ensemble, choir |
+| `DISCOGS_ORIGINAL_TRACK_NUMBER` | Discogs track position, e.g. `B2` |
+
+Credits limited to some tracks on Discogs (e.g. *Producer – A1 to A3*) are applied to those tracks only. In the plugin settings you can add your own names for the styles and the release page address.
+
+How it works: CTI rebuilds its table from scratch on every scan. The plugin keeps the Discogs data in its own table (`discogscollection_tags`) and copies it into CTI's table again after each CTI scan, both after library scans and after manual CTI rescans. When you add or remove tags in CTI's list, a CTI rescan is enough: no new Discogs import is needed.
+
+---
+
+## Clickable links
+
+Custom Tag Importer shows web addresses as plain text. With **Links** enabled (default), the plugin adds them as clickable links to the track and album info:
+
+- every value starting with `http` stored by Custom Tag Importer for the track (or, in the album info, for its tracks): `WWW`, `URL_DISCOGS_RELEASE_SITE`, `DISCOGS_ARTIST_LINK`… This works for your own files too;
+- the label is the display name configured in Custom Tag Importer's *Displayed Tag Info*; if the same address is in several tags, the one with a display name wins;
+- without Custom Tag Importer, Discogs albums get a "Discogs" link to their release page.
+
+Links open in the browser in Material and in the web interface; some apps (e.g. iPeng) show them as plain text. To avoid seeing an address twice, untick *Display on Song Details page* for these tags in Custom Tag Importer.
 
 ---
 
@@ -224,6 +279,8 @@ lms-discogs-collection/
 │   ├── Importer.pm           runs in the scanner, stores albums via Slim::Plugin::OnlineLibraryBase
 │   ├── API.pm                Discogs API (sync in the scanner, async in the server) and the Discogs → Lyrion mapping
 │   ├── ProtocolHandler.pm    discogs:// URLs (metadata, "not playable" message)
+│   ├── CTI.pm                Custom Tag Importer integration
+│   ├── Links.pm              clickable links in track and album info
 │   ├── Settings.pm           settings page handler
 │   ├── HTML/                 settings page and icon
 │   ├── strings.txt           translations (EN, IT)

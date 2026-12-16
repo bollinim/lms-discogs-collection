@@ -25,7 +25,7 @@ sub page {
 }
 
 sub prefs {
-	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists positionInTitle titleSuffix));
+	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers positionInTitle titleSuffix ctiStyleTag ctiUrlTag infoLinks));
 }
 
 sub handler {
@@ -36,8 +36,17 @@ sub handler {
 	if ($params->{saveSettings}) {
 		$params->{pref_fetchTracklists} ||= 0;
 		$params->{pref_sortArtists}     ||= 0;
+		$params->{pref_separateComposers} ||= 0;
+		$params->{pref_infoLinks}       ||= 0;
 		$params->{pref_genreMode} = 'genres' unless ($params->{pref_genreMode} || '') =~ /^(?:genres|styles|both)$/;
 		$params->{pref_positionInTitle} ||= 0;
+
+		for (qw(pref_ctiStyleTag pref_ctiUrlTag)) {
+			next unless defined $params->{$_};
+			$params->{$_} = uc $params->{$_};
+			$params->{$_} =~ s/[^A-Z0-9_ -]//g;
+			$params->{$_} =~ s/^\s+|\s+$//g;
+		}
 
 		for (qw(pref_username pref_token pref_titleSuffix)) {
 			next unless defined $params->{$_};
@@ -47,7 +56,15 @@ sub handler {
 		$params->{pref_folderId} = ($params->{pref_folderId} || 0) =~ /^(\d+)$/ ? $1 : 0;
 
 		# any setting affecting the import changed?
-		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists positionInTitle titleSuffix)) {
+		# tag names for Custom Tag Importer: no new import needed, just copy the data again
+		foreach my $pref (qw(ctiStyleTag ctiUrlTag)) {
+			if (uc($prefs->get($pref) || '') ne uc($params->{"pref_$pref"} || '')) {
+				Slim::Utils::Timers::killTimers(undef, \&_syncCustomTags);
+				Slim::Utils::Timers::setTimer(undef, time() + 2, \&_syncCustomTags);
+			}
+		}
+
+		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers positionInTitle titleSuffix)) {
 			my $old = $prefs->get($pref);
 			my $new = $params->{"pref_$pref"};
 			$old = '' unless defined $old;
@@ -67,6 +84,11 @@ sub handler {
 	return $class->SUPER::handler($client, $params, @args);
 }
 
+sub _syncCustomTags {
+	require Plugins::DiscogsCollection::CTI;
+	Plugins::DiscogsCollection::CTI->sync() unless Slim::Music::Import->stillScanning();
+}
+
 sub _rescan {
 	require Plugins::DiscogsCollection::Plugin;
 	Plugins::DiscogsCollection::Plugin->rescan();
@@ -77,6 +99,7 @@ sub beforeRender {
 
 	$params->{onlineLibraryEnabled} = Slim::Utils::PluginManager->isEnabled('Slim::Plugin::OnlineLibrary::Plugin') ? 1 : 0;
 	$params->{genreMode} = Plugins::DiscogsCollection::API::genreMode();
+	$params->{ctiInstalled} = Slim::Utils::PluginManager->isEnabled('Plugins::CustomTagImporter::Plugin') ? 1 : 0;
 	$params->{scanning} = Slim::Music::Import->stillScanning() ? 1 : 0;
 
 	if (Slim::Utils::PluginManager->isEnabled('Plugins::DiscogsCollection::Plugin')) {

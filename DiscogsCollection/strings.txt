@@ -104,6 +104,50 @@ PLUGIN_DISCOGS_SORT_LABEL
 	EN	Sort people by last name (e.g. "Davis, Miles")
 	IT	Ordina le persone per cognome (es. "Davis, Miles")
 
+PLUGIN_DISCOGS_ROLES
+	EN	Composers and performers
+	IT	Compositori e interpreti
+
+PLUGIN_DISCOGS_ROLES_DESC
+	EN	Composers (credits "Composed By", "Written-By", "Music By"), conductors and orchestras (credits "Orchestra", "Ensemble", "Choir") always get their roles: COMPOSER, CONDUCTOR, BAND. For classical releases Discogs often lists the composer among the main artists as well: with this option, the composer is not used as album artist, the performers are (unless Discogs lists only the composer).
+	IT	Compositori (crediti "Composed By", "Written-By", "Music By"), direttori e orchestre (crediti "Orchestra", "Ensemble", "Choir") ricevono sempre il loro ruolo: COMPOSER, CONDUCTOR, BAND. Nei dischi di musica classica Discogs mette spesso il compositore anche tra gli artisti principali: con questa opzione il compositore non viene usato come artista dell'album, lo sono gli interpreti (a meno che Discogs indichi solo il compositore).
+
+PLUGIN_DISCOGS_ROLES_LABEL
+	EN	Classical music: don't use the composer as album artist
+	IT	Musica classica: non usare il compositore come artista dell'album
+
+PLUGIN_DISCOGS_LINKS
+	EN	Links
+	IT	Link
+
+PLUGIN_DISCOGS_LINKS_DESC
+	EN	Shows the web addresses stored by Custom Tag Importer (e.g. WWW, URL_DISCOGS_RELEASE_SITE) as clickable links in the track and album info, for your files and for the Discogs albums. Without Custom Tag Importer, the Discogs albums get a link to their release page. Links open in the browser in Material and in the web interface; some apps show them as plain text. To avoid seeing an address twice, untick "Display on Song Details page" for these tags in Custom Tag Importer.
+	IT	Mostra gli indirizzi web salvati da Custom Tag Importer (es. WWW, URL_DISCOGS_RELEASE_SITE) come link cliccabili nelle Info brano e Info album, per i tuoi file e per gli album Discogs. Senza Custom Tag Importer, gli album Discogs ricevono un link alla pagina del disco. I link si aprono nel browser in Material e nell'interfaccia web; alcune app li mostrano come testo semplice. Per non vedere un indirizzo due volte, togli "Display on Song Details page" per questi tag in Custom Tag Importer.
+
+PLUGIN_DISCOGS_LINKS_LABEL
+	EN	Clickable links in track and album info
+	IT	Link cliccabili nelle Info brano e Info album
+
+PLUGIN_DISCOGS_CTI
+	EN	Custom Tag Importer
+	IT	Custom Tag Importer
+
+PLUGIN_DISCOGS_CTI_DESC
+	EN	If you use the Custom Tag Importer plugin, the Discogs albums get the custom tags you listed there, like your music files: STYLE, WWW, LABEL, CATALOGNUMBER, COUNTRY, BARCODE, PRODUCER, DISCOGS_RELEASE_ID, URL_DISCOGS_RELEASE_SITE and more (the names used by the Discogs script for Mp3tag). Below you can add your own names for the styles and the release address. The tags are added again after every Custom Tag Importer scan.
+	IT	Se usi il plugin Custom Tag Importer, gli album Discogs ricevono i tag personalizzati che hai elencato lì, come i tuoi file musicali: STYLE, WWW, LABEL, CATALOGNUMBER, COUNTRY, BARCODE, PRODUCER, DISCOGS_RELEASE_ID, URL_DISCOGS_RELEASE_SITE e altri (i nomi usati dallo script Discogs di Mp3tag). Qui sotto puoi indicare nomi tuoi per gli stili e l'indirizzo del disco. I tag vengono rimessi dopo ogni scansione di Custom Tag Importer.
+
+PLUGIN_DISCOGS_CTI_MISSING
+	EN	Custom Tag Importer is not installed or not enabled: these settings have no effect until it is.
+	IT	Custom Tag Importer non è installato o non è attivo: queste impostazioni non hanno effetto finché non lo sarà.
+
+PLUGIN_DISCOGS_CTI_STYLE
+	EN	Styles tag:
+	IT	Tag per gli stili:
+
+PLUGIN_DISCOGS_CTI_URL
+	EN	Discogs address tag:
+	IT	Tag per l'indirizzo Discogs:
+
 PLUGIN_DISCOGS_SUFFIX
 	EN	Album title suffix
 	IT	Suffisso del titolo album

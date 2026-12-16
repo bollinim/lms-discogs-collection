@@ -1,3 +1,4 @@
 *.zip
 .DS_Store
 notes.md
+Claude outputs/

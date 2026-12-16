@@ -24,6 +24,7 @@ use Slim::Utils::Progress;
 use Slim::Utils::Strings qw(string);
 
 use Plugins::DiscogsCollection::API;
+use Plugins::DiscogsCollection::CTI;
 
 use constant CAN_IMPORTER => (Slim::Utils::Versions->compareVersions($::VERSION, '8.0.0') >= 0);
 
@@ -39,6 +40,13 @@ sub initPlugin {
 	}
 
 	$class->SUPER::initPlugin(@_);
+
+	# copy custom tags into Custom Tag Importer's table, after CTI's own post-scan importer (weight 999)
+	Slim::Music::Import->addImporter('Plugins::DiscogsCollection::CTI::PostScan', {
+		type   => 'post',
+		weight => 1001,
+		use    => 1,
+	});
 }
 
 sub trackUriPrefix { Plugins::DiscogsCollection::API::URI_PREFIX }
@@ -108,7 +116,11 @@ sub scanCollection { if (main::SCANNER) {
 		my $details = $fetchTracklists ? Plugins::DiscogsCollection::API->getRelease($id) : undef;
 		my $tracks = Plugins::DiscogsCollection::API->buildTracks($item, $details);
 
+		# Discogs data for the Custom Tag Importer plugin (STYLE, WWW, LABEL...)
+		my @customTags = map { [ $_->{url}, delete $_->{_customTags} ] } @$tracks;
+
 		$class->storeTracks($tracks);
+		Plugins::DiscogsCollection::CTI->storeTags(\@customTags);
 		$count++;
 
 		Slim::Schema->forceCommit;
@@ -116,6 +128,9 @@ sub scanCollection { if (main::SCANNER) {
 
 	$progress->final();
 	Slim::Schema->forceCommit;
+
+	Plugins::DiscogsCollection::CTI->cleanup();
+	Plugins::DiscogsCollection::CTI->sync();
 
 	# remember what we've imported, so the server can find out whether a rescan is needed
 	Plugins::DiscogsCollection::API->cache->set('collection_state',

@@ -7,7 +7,7 @@
 	<onlineLibrary>true</onlineLibrary>
 	<category>musicservices</category>
 
-	<version>1.2.0</version>
+	<version>1.6.0</version>
 	<description>PLUGIN_DISCOGS_DESC</description>
 	<creator>Michele Bollini, Claude</creator>
 	<homepageURL>https://github.com/bollinim/lms-discogs-collection</homepageURL>

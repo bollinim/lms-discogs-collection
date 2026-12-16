@@ -25,7 +25,8 @@ use constant URI_PREFIX    => 'discogs://';
 use constant PER_PAGE      => 100;
 use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated requests/minute
 use constant RELEASE_TTL   => '180 days';
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.2 +https://github.com/bollinim/lms-discogs-collection';
+use constant DATA_VERSION  => 4;      # bump to force a new import after an update
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.6 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -43,6 +44,10 @@ $prefs->init({
 	useStyles       => 0,     # old setting, replaced by genreMode
 	genreMode       => '',    # genres | styles | both
 	sortArtists     => 1,
+	separateComposers => 1,   # classical: composers are not album artists
+	infoLinks       => 1,     # clickable links in track/album info
+	ctiStyleTag     => 'STYLE', # custom tags for the Custom Tag Importer plugin
+	ctiUrlTag       => 'WWW',
 	positionInTitle => 0,
 	titleSuffix     => '',
 	apiUrl          => 'https://api.discogs.com',   # hidden, for testing only
@@ -59,7 +64,7 @@ sub hasCredentials { $prefs->get('token') ? 1 : 0 }
 # Settings which change the way albums are imported. When they change, a rescan is needed.
 sub prefsSignature {
 	return md5_hex(join('|', (map { defined $prefs->get($_) ? $prefs->get($_) : '' }
-		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists)), genreMode()));
+		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists separateComposers)), genreMode(), DATA_VERSION));
 }
 
 sub genreMode {
@@ -201,8 +206,8 @@ sub getCollection { if (main::SCANNER) {
 sub getRelease { if (main::SCANNER) {
 	my ($class, $id) = @_;
 
-	# v2: includes the credits (extraartists)
-	my $cacheKey = 'release2_' . $id;
+	# v3: includes credits, country, release date, labels and barcodes
+	my $cacheKey = 'release3_' . $id;
 	if (my $cached = $class->cache->get($cacheKey)) {
 		return $cached;
 	}
@@ -219,7 +224,11 @@ sub getRelease { if (main::SCANNER) {
 		styles    => $release->{styles},
 		tracklist => $release->{tracklist},
 		extraartists => $release->{extraartists},
-		cover     => _primaryImage($release->{images}),
+		cover     => scalar _primaryImage($release->{images}),
+		country   => $release->{country},
+		released  => $release->{released},
+		labels    => $release->{labels},
+		barcodes  => [ map { $_->{value} } grep { ($_->{type} || '') eq 'Barcode' && $_->{value} } @{ $release->{identifiers} || [] } ],
 	};
 
 	$class->cache->set($cacheKey, $slim, RELEASE_TTL);
@@ -460,6 +469,91 @@ sub _formatInfo {
 	return ($main, $releaseType, $formatText, \%descriptions);
 }
 
+# Credit roles (Discogs "role" field: "Composed By, Lyrics By [Additional]"...)
+use constant CONDUCTOR_ROLES => qr/^Conductor$/i;
+use constant COMPOSER_ROLES  => qr/^(?:Composed By|Written-By|Music By|Composer)$/i;
+use constant BAND_ROLES      => qr/^(?:Orchestra|Ensemble|Choir|Chorus)$/i;
+
+sub _roles {
+	my ($credit) = @_;
+	return map { s/\s*\[.*?\]//gr =~ s/^\s+|\s+$//gr } split /,/, ($credit->{role} || '');
+}
+
+sub _hasRole {
+	my ($credit, $regex) = @_;
+	return scalar grep { $_ =~ $regex } _roles($credit);
+}
+
+sub _creditKey {
+	my ($credit) = @_;
+	return $credit->{id} ? "id:$credit->{id}" : 'name:' . lc(Plugins::DiscogsCollection::API->cleanArtistName($credit->{name}));
+}
+
+# Discogs data for custom tags, by field (see Plugins::DiscogsCollection::CTI for the tag names)
+my %creditFields = (
+	producer => qr/^(?:Co-)?Producer$/i,
+	engineer => qr/Engineer$|^Recorded By$/i,
+	mixer    => qr/^Mixed By$/i,
+	lyricist => qr/^Lyrics By$/i,
+	ensemble => qr/^(?:Orchestra|Ensemble|Choir|Chorus)$/i,
+);
+
+sub _customTagValues {
+	my ($class, $releaseId, $basic, $details, $track, $i, $positions, $mainFormat) = @_;
+
+	my %values;
+	my $add = sub {
+		my ($field, @v) = @_;
+		my %seen = map { lc($_) => 1 } @{ $values{$field} || [] };
+		push @{ $values{$field} }, grep { defined $_ && $_ ne '' && $_ ne 'none' && !$seen{lc $_}++ } @v;
+	};
+
+	$add->(style      => @{ ($details && $details->{styles}) || $basic->{styles} || [] });
+	$add->(url        => "https://www.discogs.com/release/$releaseId");
+	$add->(release_id => $releaseId);
+
+	my @labels = @{ ($details && $details->{labels}) || $basic->{labels} || [] };
+	$add->(label      => map { $class->cleanArtistName($_->{name}) } @labels);
+	$add->(catno      => map { $_->{catno} } @labels);
+	$add->(label_link => map { "https://www.discogs.com/label/$_->{id}" } grep { $_->{id} } @labels);
+
+	my @artists = grep { ($_->{name} || '') !~ /^various$/i } @{ ($details && $details->{artists}) || $basic->{artists} || [] };
+	$add->(artist_name => map { $class->cleanArtistName($_->{name}) } @artists);
+	$add->(artist_link => map { "https://www.discogs.com/artist/$_->{id}" } grep { $_->{id} } @artists);
+
+	$add->(media => $mainFormat);
+
+	if ($details) {
+		$add->(country => $details->{country});
+		$add->(barcode => @{ $details->{barcodes} || [] });
+
+		# "1979-11-30", "1979-00-00" -> "1979"
+		if (my $released = $details->{released}) {
+			$released =~ s/(?:-00)+$//;
+			$add->(released => $released);
+		}
+
+		# credits for the whole release (possibly limited to some tracks) and for this track
+		my @credits = (
+			(grep { _appliesTo($_->{tracks}, $i, $positions) } @{ $details->{extraartists} || [] }),
+			@{ $track->{extraartists} || [] },
+		);
+
+		foreach my $credit (@credits) {
+			my @roles = _roles($credit);
+			foreach my $field (keys %creditFields) {
+				if (grep { $_ =~ $creditFields{$field} } @roles) {
+					$add->($field => $class->cleanArtistName($credit->{name}));
+				}
+			}
+		}
+	}
+
+	$add->(position => $track->{position}) if $track->{position};
+
+	return \%values;
+}
+
 sub _differs {
 	my ($names, $sorts) = @_;
 	return grep { ($names->[$_] || '') ne ($sorts->[$_] || '') } 0..$#$names;
@@ -508,11 +602,24 @@ sub buildTracks {
 		$albumTitle .= $suffix =~ /^\s/ ? $suffix : " $suffix";
 	}
 
-	my ($albumArtists, $albumArtistIds, $albumArtistSorts) = $class->_artistList(($details && $details->{artists}) || $basic->{artists});
+	my $releaseArtists = ($details && $details->{artists}) || $basic->{artists} || [];
+	my @discogsGenres = @{ ($details && $details->{genres}) || $basic->{genres} || [] };
+
+	# Classical music: Discogs often lists the composer among the release artists.
+	# Keep the performers as album artists - the composer gets the COMPOSER role from the credits.
+	if ($details && $prefs->get('separateComposers') && grep { /^Classical$/i } @discogsGenres) {
+		my %composers = map { _creditKey($_) => 1 }
+			grep { _hasRole($_, COMPOSER_ROLES) }
+			(@{ $details->{extraartists} || [] }, map { @{ $_->{extraartists} || [] } } _flattenTracklist($details->{tracklist}));
+
+		my @performers = grep { !$composers{ _creditKey($_) } } @$releaseArtists;
+		$releaseArtists = \@performers if @performers;
+	}
+
+	my ($albumArtists, $albumArtistIds, $albumArtistSorts) = $class->_artistList($releaseArtists);
 	my $isCompilation = _isVarious($albumArtists) ? 1 : 0;
 
 	# Lyrion has no "style" tag: styles can be used as genres, and are always listed in the comment
-	my @discogsGenres = @{ ($details && $details->{genres}) || $basic->{genres} || [] };
 	my @discogsStyles = @{ ($details && $details->{styles}) || $basic->{styles} || [] };
 
 	my $genreMode = genreMode();
@@ -577,7 +684,7 @@ sub buildTracks {
 
 	# credits for the whole release (eg. the conductor), possibly limited to some tracks
 	my @positions = map { $_->{position} || '' } @discogsTracks;
-	my @releaseCredits = grep { ($_->{role} || '') =~ /\bConductor\b/i } @{ ($details && $details->{extraartists}) || [] };
+	my @releaseCredits = @{ ($details && $details->{extraartists}) || [] };
 
 	my @tracks;
 	for (my $i = 0; $i < @discogsTracks; $i++) {
@@ -595,11 +702,11 @@ sub buildTracks {
 			($trackArtists, $trackArtistIds, $trackArtistSorts) = ($albumArtists, $albumArtistIds, $albumArtistSorts);
 		}
 
-		my @conductors = (
+		# credits for this track: for the whole release (unless limited to other tracks) and for the track
+		my @credits = (
 			(grep { _appliesTo($_->{tracks}, $i, \@positions) } @releaseCredits),
-			(grep { ($_->{role} || '') =~ /\bConductor\b/i } @{ $t->{extraartists} || [] }),
+			@{ $t->{extraartists} || [] },
 		);
-		my ($conductors, undef, $conductorSorts) = $class->_artistList(\@conductors);
 
 		my $url = URI_PREFIX . "release/$releaseId/" . ($i + 1) . '.dsc';
 
@@ -622,9 +729,18 @@ sub buildTracks {
 			$attributes->{ARTISTSORT} = [ @$albumArtistSorts ] if _differs($albumArtists, $albumArtistSorts);
 		}
 
-		if (@$conductors) {
-			$attributes->{CONDUCTOR} = [ @$conductors ];
-			$attributes->{CONDUCTORSORT} = [ @$conductorSorts ] if _differs($conductors, $conductorSorts);
+		# roles from the credits
+		foreach my $role (
+			[ CONDUCTOR => CONDUCTOR_ROLES ],
+			[ COMPOSER  => COMPOSER_ROLES ],
+			[ BAND      => BAND_ROLES ],
+		) {
+			my ($tag, $regex) = @$role;
+			my ($names, undef, $sorts) = $class->_artistList([ grep { _hasRole($_, $regex) } @credits ]);
+			next unless @$names;
+
+			$attributes->{$tag} = [ @$names ];
+			$attributes->{$tag . 'SORT'} = [ @$sorts ] if $tag ne 'BAND' && _differs($names, $sorts);
 		}
 
 		if ($mediumCount > 1) {
@@ -634,6 +750,9 @@ sub buildTracks {
 
 		# don't pass undefined values
 		delete $attributes->{$_} for grep { !defined $attributes->{$_} } keys %$attributes;
+
+		# extra data for the Custom Tag Importer integration - removed before the track is stored
+		$attributes->{_customTags} = $class->_customTagValues($releaseId, $basic, $details, $t, $i, \@positions, $mainFormat);
 
 		push @tracks, $attributes;
 	}

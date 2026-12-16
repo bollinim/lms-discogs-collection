@@ -18,6 +18,8 @@ use Slim::Utils::Prefs;
 use Slim::Utils::Strings qw(cstring);
 
 use Plugins::DiscogsCollection::API;
+use Plugins::DiscogsCollection::CTI;
+use Plugins::DiscogsCollection::Links;
 use Plugins::DiscogsCollection::ProtocolHandler;
 
 use constant CAN_IMPORTER => (Slim::Utils::Versions->compareVersions($::VERSION, '8.0.0') >= 0);
@@ -45,7 +47,28 @@ sub initPlugin {
 		$log->warn('Importing the Discogs collection requires Lyrion/Logitech Media Server 8 or later.');
 	}
 
+	# clickable links in the track and album info menus
+	Plugins::DiscogsCollection::Links->init();
+
+	# Custom Tag Importer rebuilds its table after its own scans: add our custom tags again
+	# (one function per subscription: Lyrion keeps a single subscription per function)
+	Slim::Control::Request::subscribe(\&_onCTIScanDone, [['customtagimporter'], ['changedstatus']]);
+	Slim::Control::Request::subscribe(\&_onRescanDone, [['rescan'], ['done']]);
+
 	$class->SUPER::initPlugin(@_);
+}
+
+sub _onCTIScanDone { _syncCustomTags() }
+sub _onRescanDone  { _syncCustomTags() }
+
+sub _syncCustomTags {
+	Slim::Utils::Timers::killTimers(undef, \&_doSyncCustomTags);
+	Slim::Utils::Timers::setTimer(undef, time() + 5, \&_doSyncCustomTags);
+}
+
+sub _doSyncCustomTags {
+	return if Slim::Music::Import->stillScanning();
+	Plugins::DiscogsCollection::CTI->sync();
 }
 
 sub postinitPlugin {

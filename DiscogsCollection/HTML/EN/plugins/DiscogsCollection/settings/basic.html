@@ -43,6 +43,25 @@
 		<label for="sortArtists">[% "PLUGIN_DISCOGS_SORT_LABEL" | string %]</label>
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_DISCOGS_ROLES" desc="PLUGIN_DISCOGS_ROLES_DESC" %]
+		<input type="checkbox" name="pref_separateComposers" id="separateComposers" value="1" [% IF prefs.pref_separateComposers %]checked[% END %] />
+		<label for="separateComposers">[% "PLUGIN_DISCOGS_ROLES_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_LINKS" desc="PLUGIN_DISCOGS_LINKS_DESC" %]
+		<input type="checkbox" name="pref_infoLinks" id="infoLinks" value="1" [% IF prefs.pref_infoLinks %]checked[% END %] />
+		<label for="infoLinks">[% "PLUGIN_DISCOGS_LINKS_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_CTI" desc="PLUGIN_DISCOGS_CTI_DESC" %]
+		[% IF !ctiInstalled %]<div>[% "PLUGIN_DISCOGS_CTI_MISSING" | string %]</div><br/>[% END %]
+		<label for="ctiStyleTag">[% "PLUGIN_DISCOGS_CTI_STYLE" | string %]</label>
+		<input type="text" class="stdedit" name="pref_ctiStyleTag" id="ctiStyleTag" value="[% prefs.pref_ctiStyleTag | html %]" size="15" />
+		&nbsp;
+		<label for="ctiUrlTag">[% "PLUGIN_DISCOGS_CTI_URL" | string %]</label>
+		<input type="text" class="stdedit" name="pref_ctiUrlTag" id="ctiUrlTag" value="[% prefs.pref_ctiUrlTag | html %]" size="15" />
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_DISCOGS_SUFFIX" desc="PLUGIN_DISCOGS_SUFFIX_DESC" %]
 		<input type="text" class="stdedit" name="pref_titleSuffix" id="titleSuffix" value="[% prefs.pref_titleSuffix | html %]" size="20" />
 	[% END %]
