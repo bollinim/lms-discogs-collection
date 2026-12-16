@@ -15,7 +15,7 @@
 			<sha>fe143ec7ad15d20abd55328e5d77b4dd8ba83150</sha>
 			<link>https://github.com/bollinim/lms-discogs-collection</link>
 			<icon>https://raw.githubusercontent.com/bollinim/lms-discogs-collection/master/DiscogsCollection/HTML/EN/plugins/DiscogsCollection/html/images/icon.png</icon>
-			<creator>Michele Bollini, Claude</creator>
+			<creator>Michele Bollini</creator>
 		</plugin>
 	</plugins>
 </extensions>
