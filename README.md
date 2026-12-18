@@ -19,6 +19,7 @@ The imported albums are **not playable**, because they are physical media. If yo
 - **Classical music**: the composer is not used as album artist, the performers are.
 - **Sort names** (`ARTISTSORT`, `ALBUMARTISTSORT`, `CONDUCTORSORT`): people are sorted by last name ("Davis, Miles", "Beethoven, Ludwig van"), groups are left alone ("Pink Floyd").
 - Discogs name disambiguation suffixes are removed ("Prince (2)" → "Prince").
+- **Your collection data** (rating, folder, media and sleeve condition, notes, any custom field) as custom tags, e.g. for a "Mint records" or "5 stars" virtual library.
 - **Custom Tag Importer** integration: the Discogs albums get the custom tags you use for your files (`STYLE`, `WWW`, `LABEL`, `CATALOGNUMBER`, `COUNTRY`, `PRODUCER`…), with the tag names of the Discogs script for Mp3tag.
 - **Original year**: albums are listed under the year of their first release, not the year of the reissue you own.
 - **Album versions**: the album info lists the other versions of an album - vinyl, files, remasters, TIDAL… - ready to play.
@@ -178,6 +179,12 @@ CTI reads tags from files, so it can't see the Discogs albums. This plugin fills
 | `DISCOGS_ORIGINAL_TRACK_NUMBER` | Discogs track position, e.g. `B2` |
 | `ORIGINALYEAR`, `ORIGINAL YEAR`, `ORIGINALDATE`, `ORIGDATE` | Year of the first release of the album |
 | `DISCOGS_DIGITAL` | Where the album is available digitally ("Library", "TIDAL"…) or "No" |
+| `DISCOGS_RATING` | Your rating of the record on Discogs, 1–5 |
+| `DISCOGS_FOLDER` | The collection folder(s) the record is in |
+| `DISCOGS_DATE_ADDED` | When you added it to the collection, e.g. `2024-05-01` |
+| `DISCOGS_<FIELD NAME>` | Any custom field of your collection, named in capitals with `_` for spaces: `DISCOGS_MEDIA_CONDITION`, `DISCOGS_SLEEVE_CONDITION`, `DISCOGS_NOTES`… |
+
+Your collection data (rating, folders, custom fields) is only visible to the owner of the collection: it is imported when the token belongs to the collection's owner.
 
 Credits limited to some tracks on Discogs (e.g. *Producer – A1 to A3*) are applied to those tracks only. In the plugin settings you can add your own names for the styles and the release page address.
 
@@ -248,7 +255,7 @@ Release, master and artist data are cached locally (releases for 6 months, maste
 - **The first import is slow:** roughly 1 second per record, plus 1 second per artist when sorting is enabled. A collection of 1,000 records takes about 20–30 minutes.
 - **Later imports are fast:** only new records are fetched.
 
-Lyrion checks for changes in your collection periodically: number of records, latest addition and plugin settings. It starts an import only when something changed. If the import fails (network error, invalid token, …), the library is left untouched.
+Lyrion checks for changes in your collection every hour: the plugin reads the collection list (one request per 100 records) and compares records, ratings, folders, notes and plugin settings with the last import. It starts an import only when something changed. If the import fails (network error, invalid token, …), the library is left untouched.
 
 ---
 

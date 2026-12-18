@@ -16,6 +16,8 @@ use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Text;
 
+use Plugins::DiscogsCollection::API;
+
 use constant TABLE     => 'discogscollection_tags';
 use constant OLD_TABLE => 'discogscollection_track_tags';   # 1.3.0
 use constant CTI_TABLE => 'customtagimporter_track_attributes';
@@ -62,6 +64,10 @@ my %TAGS = (
 	'ORIGINAL DATE'                 => 'original_year',
 	'ORIGDATE'                      => 'original_year',
 	'DISCOGS_DIGITAL'               => 'digital',    # computed when copying, see Match.pm
+	'DISCOGS_RATING'                => 'rating',
+	'DISCOGS_FOLDER'                => 'folder',
+	'DISCOGS_DATE_ADDED'            => 'date_added',
+	# DISCOGS_<custom field>, e.g. DISCOGS_MEDIA_CONDITION, DISCOGS_NOTES: see wantedTags
 );
 
 sub supportedTags { [ sort keys %TAGS ] }
@@ -84,7 +90,13 @@ sub wantedTags {
 	foreach my $tag (split /\s*,\s*/, $ctiTags) {
 		$tag = uc $tag;
 		$tag =~ s/^\s+|\s+$//g;
-		$wanted{$tag} = $TAGS{$tag} if $TAGS{$tag};
+		if ($TAGS{$tag}) {
+			$wanted{$tag} = $TAGS{$tag};
+		}
+		# the custom fields of your collection: "Media Condition" -> DISCOGS_MEDIA_CONDITION
+		elsif ($tag =~ /^DISCOGS_(.+)$/) {
+			$wanted{$tag} = 'cf_' . Plugins::DiscogsCollection::API->customFieldKey($1);
+		}
 	}
 
 	# names chosen in our own settings

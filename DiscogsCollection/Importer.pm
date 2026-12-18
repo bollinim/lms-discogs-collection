@@ -101,6 +101,14 @@ sub scanCollection { if (main::SCANNER) {
 
 	$progress->total(scalar @$releases || 1);
 
+	# your data about the records: custom fields and folders
+	my $fields  = Plugins::DiscogsCollection::API->getCollectionFields($username)  || {};
+	my $folders = Plugins::DiscogsCollection::API->getCollectionFolders($username) || {};
+
+	# the same release can be in the collection more than once: collect the data of all copies
+	my %copies;
+	push @{ $copies{ ($_->{basic_information} && $_->{basic_information}->{id}) || $_->{id} || 0 } }, $_ foreach @$releases;
+
 	my $fetchTracklists = $prefs->get('fetchTracklists');
 	my (%seen, $count);
 
@@ -112,6 +120,8 @@ sub scanCollection { if (main::SCANNER) {
 		next if $seen{$id}++;
 
 		$progress->update(($basic->{title} || $id));
+
+		$item->{_collection} = _collectionData($copies{$id}, $fields, $folders);
 
 		my $wantOriginalYear = $prefs->get('originalYear');
 
@@ -153,7 +163,7 @@ sub scanCollection { if (main::SCANNER) {
 
 	# remember what we've imported, so the server can find out whether a rescan is needed
 	Plugins::DiscogsCollection::API->cache->set('collection_state',
-		Plugins::DiscogsCollection::API->collectionState(scalar @$releases, @$releases ? $releases->[0]->{instance_id} : ''),
+		Plugins::DiscogsCollection::API->collectionState($releases),
 		'1y'
 	);
 
@@ -161,6 +171,36 @@ sub scanCollection { if (main::SCANNER) {
 
 	return 1;
 } }
+
+# rating, folders, date added and custom fields of all copies of a release
+sub _collectionData {
+	my ($copies, $fields, $folders) = @_;
+
+	my (%data, %seenFolder, %seenValue);
+
+	foreach my $copy (@{ $copies || [] }) {
+		$data{rating} = $copy->{rating} if ($copy->{rating} || 0) > ($data{rating} || 0);
+
+		if (my $folder = $folders->{ $copy->{folder_id} || 0 }) {
+			push @{ $data{folders} }, $folder unless $seenFolder{$folder}++;
+		}
+
+		if (my ($date) = ($copy->{date_added} || '') =~ /^(\d{4}-\d{2}-\d{2})/) {
+			$data{date_added} = $date if !$data{date_added} || $date lt $data{date_added};
+		}
+
+		foreach my $note (@{ $copy->{notes} || [] }) {
+			my $name = $fields->{ $note->{field_id} || 0 } || next;
+			my $value = $note->{value};
+			next unless defined $value && $value =~ /\S/;
+
+			my $key = Plugins::DiscogsCollection::API->customFieldKey($name);
+			push @{ $data{fields}->{$key} }, $value unless $seenValue{"$key|$value"}++;
+		}
+	}
+
+	return \%data;
+}
 
 # This code runs in the server, not the scanner
 sub needsUpdate { if (!main::SCANNER) {
