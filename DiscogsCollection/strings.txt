@@ -16,6 +16,10 @@ PLUGIN_DISCOGS_PROGRESS_READ_COLLECTION
 	EN	Reading Discogs collection...
 	IT	Lettura della collezione Discogs...
 
+PLUGIN_DISCOGS_PROGRESS_READ_WANTLIST
+	EN	Reading the Discogs wantlist
+	IT	Lettura della wantlist Discogs
+
 PLUGIN_DISCOGS_NOT_PLAYABLE
 	EN	This album is in your Discogs collection: it's a physical copy, there's no audio to play.
 	IT	Questo album fa parte della tua collezione Discogs: è una copia fisica, non c'è audio da riprodurre.
@@ -43,6 +47,22 @@ PLUGIN_DISCOGS_FOLDER
 PLUGIN_DISCOGS_FOLDER_DESC
 	EN	0 = all folders. To import a single folder, enter its numeric ID (it's the number in the folder's URL on discogs.com).
 	IT	0 = tutte le cartelle. Per importare una sola cartella inserisci il suo ID numerico (è il numero nell'indirizzo della cartella su discogs.com).
+
+PLUGIN_DISCOGS_WANTLIST
+	EN	Wantlist
+	IT	Wantlist
+
+PLUGIN_DISCOGS_WANTLIST_DESC
+	EN	Also import the records of your Discogs wantlist (unless you already own them). Their album title gets the suffix below, and the custom tag DISCOGS_WANTLIST is "Yes" for them and "No" for your collection: use them to build a virtual library with or without the wantlist. When you buy a record and add it to your collection, it leaves the wantlist at the next import.
+	IT	Importa anche i dischi della tua wantlist Discogs (se non li possiedi già). Il titolo dell'album riceve il suffisso qui sotto e il tag personalizzato DISCOGS_WANTLIST vale "Yes" per loro e "No" per la collezione: usali per creare una libreria virtuale con o senza la wantlist. Quando compri un disco e lo aggiungi alla collezione, esce dalla wantlist al successivo import.
+
+PLUGIN_DISCOGS_WANTLIST_LABEL
+	EN	Import the wantlist
+	IT	Importa la wantlist
+
+PLUGIN_DISCOGS_WANTLIST_SUFFIX
+	EN	Album title suffix for the wantlist:
+	IT	Suffisso del titolo per la wantlist:
 
 PLUGIN_DISCOGS_FETCH_TRACKLISTS
 	EN	Tracklists
@@ -151,6 +171,10 @@ PLUGIN_DISCOGS_DIGITAL_NONE
 PLUGIN_DISCOGS_IN_COLLECTION
 	EN	In your Discogs collection
 	IT	Nella tua collezione Discogs
+
+PLUGIN_DISCOGS_IN_WANTLIST
+	EN	In your Discogs wantlist
+	IT	Nella tua wantlist Discogs
 
 PLUGIN_DISCOGS_REFRESH
 	EN	Download all data again

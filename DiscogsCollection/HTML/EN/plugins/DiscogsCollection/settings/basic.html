@@ -20,6 +20,14 @@
 		<input type="text" class="stdedit" name="pref_folderId" id="folderId" value="[% prefs.pref_folderId | html %]" size="12" />
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_DISCOGS_WANTLIST" desc="PLUGIN_DISCOGS_WANTLIST_DESC" %]
+		<input type="checkbox" name="pref_importWantlist" id="importWantlist" value="1" [% IF prefs.pref_importWantlist %]checked[% END %] />
+		<label for="importWantlist">[% "PLUGIN_DISCOGS_WANTLIST_LABEL" | string %]</label>
+		<br/>
+		<label for="wantlistSuffix">[% "PLUGIN_DISCOGS_WANTLIST_SUFFIX" | string %]</label>
+		<input type="text" class="stdedit" name="pref_wantlistSuffix" id="wantlistSuffix" value="[% prefs.pref_wantlistSuffix | html %]" size="20" />
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_DISCOGS_FETCH_TRACKLISTS" desc="PLUGIN_DISCOGS_FETCH_TRACKLISTS_DESC" %]
 		<input type="checkbox" name="pref_fetchTracklists" id="fetchTracklists" value="1" [% IF prefs.pref_fetchTracklists %]checked[% END %] />
 		<label for="fetchTracklists">[% "PLUGIN_DISCOGS_FETCH_TRACKLISTS_LABEL" | string %]</label>

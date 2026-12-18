@@ -44,11 +44,13 @@ sub normalizeTitle {
 
 	$title //= '';
 
-	# the title suffix added by this plugin, e.g. "[Vinyl]"
-	if ($isDiscogs && (my $suffix = $prefs->get('titleSuffix'))) {
-		my $re = quotemeta($suffix);
-		$re =~ s/\\\{format\\\}/.*?/gi;
-		$title =~ s/\s*$re\s*$//i;
+	# the title suffixes added by this plugin, e.g. "[Vinyl]", "[Wantlist]"
+	if ($isDiscogs) {
+		foreach my $suffix (grep { $_ } map { $prefs->get($_) } qw(wantlistSuffix titleSuffix)) {
+			my $re = quotemeta($suffix);
+			$re =~ s/\\\{format\\\}/.*?/gi;
+			$title =~ s/\s*$re\s*$//i;
+		}
 	}
 
 	$title =~ s/\s*[\(\[][^\)\]]*$EDITION[^\)\]]*[\)\]]//g;   # "(2011 Remaster)"
@@ -97,7 +99,8 @@ sub allVersions {
 		my %byTitle;
 		foreach (@$albums) {
 			my ($id, $title, $extid, $compilation) = @$_;
-			my $isDiscogs = ($extid || '') =~ /^discogs:album:/ ? 1 : 0;
+			my $isDiscogs = ($extid || '') =~ /^discogs:(?:album|want):/ ? 1 : 0;
+			my $wanted = ($extid || '') =~ /^discogs:want:/ ? 1 : 0;
 
 			my $key = $class->normalizeTitle($title, $isDiscogs);
 			next unless length $key;
@@ -107,6 +110,7 @@ sub allVersions {
 				title       => $title,
 				source      => $isDiscogs ? '' : $class->sourceName($extid),
 				discogs     => $isDiscogs,
+				wanted      => $wanted,
 				compilation => $compilation,
 			};
 		}
@@ -123,7 +127,7 @@ sub allVersions {
 					my $theirs = $artists{ $other->{id} } || {};
 					next unless $album->{compilation} || $other->{compilation} || grep { $theirs->{$_} } keys %$mine;
 
-					push @{ $versions{ $album->{id} } }, { map { $_ => $other->{$_} } qw(id title source discogs) };
+					push @{ $versions{ $album->{id} } }, { map { $_ => $other->{$_} } qw(id title source discogs wanted) };
 				}
 			}
 		}
@@ -142,7 +146,7 @@ sub digitalVersions {
 	my $dbh = Slim::Schema->dbh;
 	my %digital;
 
-	my $discogsIds = eval { $dbh->selectcol_arrayref("SELECT id FROM albums WHERE extid LIKE 'discogs:album:%'") } || [];
+	my $discogsIds = eval { $dbh->selectcol_arrayref("SELECT id FROM albums WHERE extid LIKE 'discogs:album:%' OR extid LIKE 'discogs:want:%'") } || [];
 
 	foreach my $id (@$discogsIds) {
 		my @list = grep { !$_->{discogs} } @{ $all->{$id} || [] };

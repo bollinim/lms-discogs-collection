@@ -27,8 +27,8 @@ use constant PER_PAGE      => 100;
 use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated requests/minute
 use constant RELEASE_TTL   => '180 days';
 use constant NOT_FOUND_TTL => '30 days';
-use constant DATA_VERSION  => 4;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.8 +https://github.com/bollinim/lms-discogs-collection';
+use constant DATA_VERSION  => 5;      # bump to force a new import after an update
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.9 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -54,6 +54,8 @@ $prefs->init({
 	ctiUrlTag       => 'WWW',
 	positionInTitle => 0,
 	titleSuffix     => '',
+	importWantlist  => 0,     # import the wantlist too
+	wantlistSuffix  => '[Wantlist]',
 	apiUrl          => 'https://api.discogs.com',   # hidden, for testing only
 });
 
@@ -69,23 +71,28 @@ sub hasCredentials { $prefs->get('token') ? 1 : 0 }
 # Settings which change the way albums are imported. When they change, a rescan is needed.
 sub prefsSignature {
 	return md5_hex(join('|', (map { defined $prefs->get($_) ? $prefs->get($_) : '' }
-		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists separateComposers originalYear)), genreMode(), DATA_VERSION));
+		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists separateComposers originalYear importWantlist wantlistSuffix)), genreMode(), DATA_VERSION));
 }
 
 sub genreMode {
 	return $prefs->get('genreMode') || ($prefs->get('useStyles') ? 'styles' : 'genres');
 }
 
-# Fingerprint of the collection: its records and the data you can change on Discogs
+# Fingerprint of the collection (and wantlist): its records and the data you can change on Discogs
 # (rating, folder, notes and custom fields). Any change triggers a new import.
 sub collectionState {
-	my ($class, $releases) = @_;
+	my ($class, $releases, $wants) = @_;
 
 	# built as plain text: the same data must give the same result in the scanner and in the server
 	my @lines = map {
 		my $notes = join(';', map { ($_->{field_id} || 0) . '=' . ($_->{value} // '') } sort { ($a->{field_id} || 0) <=> ($b->{field_id} || 0) } @{ $_->{notes} || [] });
 		join('|', $_->{instance_id} || '', $_->{id} || '', $_->{rating} || 0, $_->{folder_id} || 0, $notes);
 	} @{ $releases || [] };
+
+	# wantlist: notes are plain text
+	push @lines, map {
+		join('|', 'W', $_->{id} || '', $_->{rating} || 0, $_->{notes} // '');
+	} @{ $wants || [] };
 
 	return md5_hex(Encode::encode_utf8(join("\n", sort @lines))) . '|' . $class->prefsSignature;
 }
@@ -116,6 +123,11 @@ sub _headers {
 		'Accept'        => 'application/vnd.discogs.v2.discogs+json',
 		'Authorization' => 'Discogs token=' . ($prefs->get('token') || ''),
 	);
+}
+
+sub _wantlistPath {
+	my ($username) = @_;
+	return '/users/' . uri_escape_utf8($username) . '/wants';
 }
 
 sub _collectionPath {
@@ -225,6 +237,29 @@ sub getCollection { if (main::SCANNER) {
 	} while ($page <= $pages);
 
 	return \@releases;
+} }
+
+# returns an arrayref of wantlist items, or undef if anything went wrong
+sub getWantlist { if (main::SCANNER) {
+	my ($class, $username) = @_;
+
+	my @wants;
+	my ($page, $pages) = (1, 1);
+
+	do {
+		my $result = $class->_syncGet(_wantlistPath($username), {
+			page     => $page,
+			per_page => PER_PAGE,
+		});
+
+		return unless $result && ref $result eq 'HASH' && ref $result->{wants} eq 'ARRAY';
+
+		push @wants, @{ $result->{wants} };
+		$pages = ($result->{pagination} && $result->{pagination}->{pages}) || 1;
+		$page++;
+	} while ($page <= $pages);
+
+	return \@wants;
 } }
 
 # $needMaster: the caller needs the master_id, refetch cached data which doesn't have it (1.6 and older)
@@ -408,7 +443,42 @@ sub getUsernameAsync {
 	});
 }
 
-# read the whole collection (one request per 100 records) and return its fingerprint,
+# read all pages of a list (one request per 100 items): $cb->(\@items), or $cb->() on failure
+sub _getAllPagesAsync {
+	my ($class, $path, $query, $key, $cb) = @_;
+
+	my @items;
+	my $getPage;
+
+	$getPage = sub {
+		my $page = shift;
+
+		$class->_asyncGet($path, { %$query, page => $page, per_page => PER_PAGE }, sub {
+			my $result = shift;
+
+			if (!$result || ref $result ne 'HASH' || ref $result->{$key} ne 'ARRAY') {
+				undef $getPage;
+				return $cb->();
+			}
+
+			push @items, @{ $result->{$key} };
+			my $pages = ($result->{pagination} && $result->{pagination}->{pages}) || 1;
+
+			if ($page < $pages) {
+				# stay below the Discogs rate limit
+				Slim::Utils::Timers::setTimer(undef, time() + MIN_INTERVAL, sub { $getPage->($page + 1) });
+				return;
+			}
+
+			undef $getPage;
+			$cb->(\@items);
+		});
+	};
+
+	$getPage->(1);
+}
+
+# read the whole collection (and wantlist) and return its fingerprint,
 # to find out whether something changed since the last import
 sub getCollectionStateAsync {
 	my ($class, $cb) = @_;
@@ -416,40 +486,18 @@ sub getCollectionStateAsync {
 	$class->getUsernameAsync(sub {
 		my $username = shift || return $cb->();
 
-		my @releases;
-		my $getPage;
+		$class->_getAllPagesAsync(_collectionPath($username), { sort => 'added', sort_order => 'desc' }, 'releases', sub {
+			my $releases = shift || return $cb->();
 
-		$getPage = sub {
-			my $page = shift;
+			return $cb->($class->collectionState($releases), $username) unless $prefs->get('importWantlist');
 
-			$class->_asyncGet(_collectionPath($username), {
-				page       => $page,
-				per_page   => PER_PAGE,
-				sort       => 'added',
-				sort_order => 'desc',
-			}, sub {
-				my $result = shift;
-
-				if (!$result || ref $result ne 'HASH' || ref $result->{releases} ne 'ARRAY') {
-					undef $getPage;
-					return $cb->();
-				}
-
-				push @releases, @{ $result->{releases} };
-				my $pages = ($result->{pagination} && $result->{pagination}->{pages}) || 1;
-
-				if ($page < $pages) {
-					# stay below the Discogs rate limit
-					Slim::Utils::Timers::setTimer(undef, time() + MIN_INTERVAL, sub { $getPage->($page + 1) });
-					return;
-				}
-
-				undef $getPage;
-				$cb->($class->collectionState(\@releases), $username);
+			Slim::Utils::Timers::setTimer(undef, time() + MIN_INTERVAL, sub {
+				$class->_getAllPagesAsync(_wantlistPath($username), {}, 'wants', sub {
+					my $wants = shift || return $cb->();
+					$cb->($class->collectionState($releases, $wants), $username);
+				});
 			});
-		};
-
-		$getPage->(1);
+		});
 	});
 }
 
@@ -618,6 +666,7 @@ sub _customTagValues {
 	$add->(artist_link => map { "https://www.discogs.com/artist/$_->{id}" } grep { $_->{id} } @artists);
 
 	$add->(media => $mainFormat);
+	$add->(wantlist => $item && $item->{_wantlist} ? 'Yes' : 'No');
 
 	$add->(original_year => $item->{_originalYear}) if $item && $item->{_originalYear};
 
@@ -711,6 +760,12 @@ sub buildTracks {
 		$albumTitle .= $suffix =~ /^\s/ ? $suffix : " $suffix";
 	}
 
+	# a record you'd like to have, not one you own
+	my $wanted = $item->{_wantlist} ? 1 : 0;
+	if ($wanted && (my $suffix = $prefs->get('wantlistSuffix'))) {
+		$albumTitle .= $suffix =~ /^\s/ ? $suffix : " $suffix";
+	}
+
 	my $releaseArtists = ($details && $details->{artists}) || $basic->{artists} || [];
 	my @discogsGenres = @{ ($details && $details->{genres}) || $basic->{genres} || [] };
 
@@ -758,7 +813,7 @@ sub buildTracks {
 
 	my %album = (
 		ALBUM        => $albumTitle,
-		ALBUM_EXTID  => 'discogs:album:' . $releaseId,
+		ALBUM_EXTID  => ($wanted ? 'discogs:want:' : 'discogs:album:') . $releaseId,
 		YEAR         => $year || undef,
 		GENRE        => @genres ? [ @genres ] : undef,
 		COVER        => $cover,
