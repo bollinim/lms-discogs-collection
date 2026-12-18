@@ -25,7 +25,7 @@ sub page {
 }
 
 sub prefs {
-	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers positionInTitle titleSuffix ctiStyleTag ctiUrlTag infoLinks));
+	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions));
 }
 
 sub handler {
@@ -33,11 +33,19 @@ sub handler {
 
 	my $needsRescan = $params->{rescan} ? 1 : 0;
 
+	# download everything again from Discogs
+	if ($params->{refreshData}) {
+		Plugins::DiscogsCollection::API->clearCache();
+		$params->{rescan} = $needsRescan = 1;
+	}
+
 	if ($params->{saveSettings}) {
 		$params->{pref_fetchTracklists} ||= 0;
 		$params->{pref_sortArtists}     ||= 0;
 		$params->{pref_separateComposers} ||= 0;
 		$params->{pref_infoLinks}       ||= 0;
+		$params->{pref_originalYear}    ||= 0;
+		$params->{pref_digitalVersions} ||= 0;
 		$params->{pref_genreMode} = 'genres' unless ($params->{pref_genreMode} || '') =~ /^(?:genres|styles|both)$/;
 		$params->{pref_positionInTitle} ||= 0;
 
@@ -64,7 +72,7 @@ sub handler {
 			}
 		}
 
-		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers positionInTitle titleSuffix)) {
+		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix)) {
 			my $old = $prefs->get($pref);
 			my $new = $params->{"pref_$pref"};
 			$old = '' unless defined $old;

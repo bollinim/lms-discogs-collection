@@ -113,7 +113,26 @@ sub scanCollection { if (main::SCANNER) {
 
 		$progress->update(($basic->{title} || $id));
 
-		my $details = $fetchTracklists ? Plugins::DiscogsCollection::API->getRelease($id) : undef;
+		my $wantOriginalYear = $prefs->get('originalYear');
+
+		# the master's id is in the collection list - or in the release's details
+		my $masterId = $basic->{master_id};
+		my $needMaster = $wantOriginalYear && !defined $masterId;
+
+		my $details = ($fetchTracklists || $needMaster)
+			? Plugins::DiscogsCollection::API->getRelease($id, $needMaster)
+			: undef;
+
+		$masterId = $details->{master_id} if !defined $masterId && $details;
+
+		# year of the first release of the album
+		if ($wantOriginalYear && $masterId) {
+			$item->{_originalYear} = Plugins::DiscogsCollection::API->getMasterYear($masterId);
+		}
+
+		# release details were only needed for the master: no tracklist wanted
+		$details = undef unless $fetchTracklists;
+
 		my $tracks = Plugins::DiscogsCollection::API->buildTracks($item, $details);
 
 		# Discogs data for the Custom Tag Importer plugin (STYLE, WWW, LABEL...)

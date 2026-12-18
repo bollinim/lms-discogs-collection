@@ -20,6 +20,8 @@ The imported albums are **not playable**, because they are physical media. If yo
 - **Sort names** (`ARTISTSORT`, `ALBUMARTISTSORT`, `CONDUCTORSORT`): people are sorted by last name ("Davis, Miles", "Beethoven, Ludwig van"), groups are left alone ("Pink Floyd").
 - Discogs name disambiguation suffixes are removed ("Prince (2)" → "Prince").
 - **Custom Tag Importer** integration: the Discogs albums get the custom tags you use for your files (`STYLE`, `WWW`, `LABEL`, `CATALOGNUMBER`, `COUNTRY`, `PRODUCER`…), with the tag names of the Discogs script for Mp3tag.
+- **Original year**: albums are listed under the year of their first release, not the year of the reissue you own.
+- **Album versions**: the album info lists the other versions of an album - vinyl, files, remasters, TIDAL… - ready to play.
 - **Clickable links** in the track and album info (Discogs release page, and any web address stored by Custom Tag Importer, also for your files).
 - Optional album title suffix (e.g. `[{format}]` → "The Wall [Vinyl]") to tell physical copies apart from your digital albums.
 - **Incremental updates**: Lyrion checks your collection regularly. Only new records are downloaded, and records you removed from Discogs disappear from the library.
@@ -102,12 +104,15 @@ In Lyrion: **Settings → Plugins → Discogs Collection** (or the plugin's sett
 | **Tracklists** | Import the full tracklist of each release. If disabled, each album gets a single placeholder track, which makes the import much faster. |
 | **Track position** | Optionally keep the Discogs position in the track title (e.g. `B2. Title`). |
 | **Genre** | *Discogs genres only*, *Discogs styles only*, or *Genres and styles*. |
+| **Year** | Use the year of the first release of the album (Discogs "master release") instead of the pressing year. |
 | **Composers and performers** | For classical releases, don't use the composer as album artist (see [How Discogs data is mapped](#how-discogs-data-is-mapped)). |
 | **Artist sorting** | Sort people by last name (fills `ARTISTSORT`, `ALBUMARTISTSORT` and `CONDUCTORSORT`). |
+| **Album versions** | Show the other versions of an album in the album info (see [Album versions](#album-versions)). |
 | **Links** | Show web addresses as clickable links in the track and album info (see [Clickable links](#clickable-links)). |
 | **Custom Tag Importer** | Additional tag names for the Discogs styles (default `STYLE`) and the address of the release page (default `WWW`). All other tags follow the list configured in Custom Tag Importer (see below). |
 | **Album title suffix** | Optional text appended to every album title. `{format}` is replaced by the main format, e.g. `[{format}]` → `[Vinyl]`. |
 | **Import collection now** | Starts an import right away. Progress is shown in **Settings → Information**. |
+| **Download all data again** | Clears the cached details of releases, masters and artists and imports everything again, e.g. after corrections on Discogs. As slow as the first import. |
 
 Changing a setting that affects the import triggers a new import.
 
@@ -128,7 +133,7 @@ In the settings of the **Online Music Library Integration** plugin, make sure *D
 | Credits with role *Composed By*, *Written-By*, *Music By* | `COMPOSER` (+ `COMPOSERSORT`) |
 | Credits with role *Conductor* | `CONDUCTOR` (+ `CONDUCTORSORT`) |
 | Credits with role *Orchestra*, *Ensemble*, *Choir*, *Chorus* | `BAND` |
-| Year | `YEAR` |
+| Year of the first release (master), or of the pressing | `YEAR` (pressing year in the comment when different) |
 | Genres / styles | `GENRE` (multiple values, see settings) |
 | Format descriptions *Album, EP, Single, Compilation* | `RELEASETYPE` |
 | Track position `A1`, `B2`, `C1`, `1-3`, `CD2-4` | `DISC`, `DISCC`, `TRACKNUM` |
@@ -171,10 +176,27 @@ CTI reads tags from files, so it can't see the Discogs albums. This plugin fills
 | `LYRICIST` | *Lyrics By* credits |
 | `ENSEMBLE` | Orchestra, ensemble, choir |
 | `DISCOGS_ORIGINAL_TRACK_NUMBER` | Discogs track position, e.g. `B2` |
+| `ORIGINALYEAR`, `ORIGINAL YEAR`, `ORIGINALDATE`, `ORIGDATE` | Year of the first release of the album |
+| `DISCOGS_DIGITAL` | Where the album is available digitally ("Library", "TIDAL"…) or "No" |
 
 Credits limited to some tracks on Discogs (e.g. *Producer – A1 to A3*) are applied to those tracks only. In the plugin settings you can add your own names for the styles and the release page address.
 
 How it works: CTI rebuilds its table from scratch on every scan. The plugin keeps the Discogs data in its own table (`discogscollection_tags`) and copies it into CTI's table again after each CTI scan, both after library scans and after manual CTI rescans. When you add or remove tags in CTI's list, a CTI rescan is enough: no new Discogs import is needed.
+
+---
+
+## Album versions
+
+Lyrion has no way to stack the versions of an album, like Roon does: each edition is a separate album. The plugin links them instead. Versions are albums with the **same title and a common artist**, among the Discogs albums, your own files and albums of online services added to the library (TIDAL, Qobuz, Deezer, Spotify favourites). Edition notes like "(2011 Remaster)" or "[Deluxe Edition]" and the plugin's own title suffix are ignored.
+
+The album info of each version lists the others, ready to browse and play:
+
+| Album | Shows |
+|---|---|
+| Discogs album | *Digital version (Library): The Wall (2011 Remaster)* |
+| Digital album | *In your Discogs collection: The Wall* and *Other version (TIDAL): The Wall* |
+
+With Custom Tag Importer, add `DISCOGS_DIGITAL` to its list of custom tags: Discogs albums get "Library", "TIDAL"… or "No". A virtual library on `DISCOGS_DIGITAL` = "No" lists the records you still have to digitise. The tag is updated after every library scan, so it follows the changes in your library.
 
 ---
 
@@ -219,8 +241,9 @@ Discogs allows **60 authenticated requests per minute**. The plugin stays below 
 - Reading the collection takes one request per 100 records.
 - Tracklists and credits take one request per release.
 - Artist sorting takes one request per artist.
+- The original year takes one request per album (its "master release").
 
-Release and artist data are cached locally (releases for 6 months, artists for 1 year). So:
+Release, master and artist data are cached locally (releases for 6 months, masters and artists for 1 year; releases removed from Discogs are remembered for 30 days). **Download all data again** in the settings clears the cache. So:
 
 - **The first import is slow:** roughly 1 second per record, plus 1 second per artist when sorting is enabled. A collection of 1,000 records takes about 20–30 minutes.
 - **Later imports are fast:** only new records are fetched.
@@ -280,7 +303,8 @@ lms-discogs-collection/
 │   ├── API.pm                Discogs API (sync in the scanner, async in the server) and the Discogs → Lyrion mapping
 │   ├── ProtocolHandler.pm    discogs:// URLs (metadata, "not playable" message)
 │   ├── CTI.pm                Custom Tag Importer integration
-│   ├── Links.pm              clickable links in track and album info
+│   ├── Links.pm              clickable links and digital versions in track and album info
+│   ├── Match.pm              finds the versions of an album
 │   ├── Settings.pm           settings page handler
 │   ├── HTML/                 settings page and icon
 │   ├── strings.txt           translations (EN, IT)

@@ -19,6 +19,9 @@ use Slim::Utils::Prefs;
 use Slim::Utils::Unicode;
 
 use Plugins::DiscogsCollection::CTI;
+use Plugins::DiscogsCollection::Match;
+
+use constant MATCH_TTL => 300;   # seconds
 
 use constant MAX_ALBUM_LINKS => 5;
 
@@ -97,10 +100,79 @@ sub trackLinks {
 	return @items ? \@items : undef;
 }
 
+# --- digital versions of the Discogs albums, and the other way round ---
+
+my ($matchCache, $matchTime) = (undef, 0);
+
+sub resetMatches { ($matchCache, $matchTime) = (undef, 0) }
+
+sub _matches {
+	if (!$matchCache || time() - $matchTime > MATCH_TTL) {
+		$matchCache = Plugins::DiscogsCollection::Match->allVersions();
+		$matchTime = time();
+	}
+
+	return $matchCache;
+}
+
+sub _albumItem {
+	my ($client, $albumId, $label, $title) = @_;
+
+	my %actions = (
+		allAvailableActionsDefined => 1,
+		items  => { command => ['browselibrary', 'items'], fixedParams => { mode => 'tracks', album_id => $albumId } },
+		play   => { command => ['playlistcontrol'], fixedParams => { cmd => 'load',   album_id => $albumId } },
+		add    => { command => ['playlistcontrol'], fixedParams => { cmd => 'add',    album_id => $albumId } },
+		insert => { command => ['playlistcontrol'], fixedParams => { cmd => 'insert', album_id => $albumId } },
+		info   => { command => ['albuminfo', 'items'], fixedParams => { album_id => $albumId } },
+	);
+	$actions{playall} = $actions{play};
+	$actions{addall}  = $actions{add};
+
+	return {
+		type        => 'playlist',
+		url         => 'blabla',
+		name        => "$label: $title",
+		itemActions => \%actions,
+	};
+}
+
+# the other versions of an album: its copies in the Discogs collection, its digital versions
+sub versionItems {
+	my ($client, $album) = @_;
+
+	return () unless $prefs->get('digitalVersions');
+
+	my $isDiscogs = (eval { $album->extid } || '') =~ /^discogs:album:/;
+	my $library = Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_DIGITAL_LIBRARY');
+	my @items;
+
+	# copies in the collection first, then the digital versions
+	foreach my $version (sort { $b->{discogs} <=> $a->{discogs} || lc($a->{title}) cmp lc($b->{title}) } @{ _matches()->{ $album->id } || [] }) {
+		my $label;
+
+		if ($version->{discogs}) {
+			$label = Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_IN_COLLECTION');
+		}
+		else {
+			$label = Slim::Utils::Strings::cstring($client, $isDiscogs ? 'PLUGIN_DISCOGS_DIGITAL_VERSION' : 'PLUGIN_DISCOGS_OTHER_VERSION')
+				. ' (' . ($version->{source} || $library) . ')';
+		}
+
+		push @items, _albumItem($client, $version->{id}, $label, $version->{title});
+	}
+
+	return @items;
+}
+
 sub albumLinks {
 	my ($client, $url, $album) = @_;
 
-	return unless $prefs->get('infoLinks') && blessed($album) && $album->can('id');
+	return unless blessed($album) && $album->can('id');
+
+	my @versionItems = versionItems($client, $album);
+
+	return @versionItems ? \@versionItems : undef unless $prefs->get('infoLinks');
 
 	my @trackIds = eval { map { $_->id } $album->tracks->all };
 	my @links = @{ _ctiLinks(@trackIds) };
@@ -116,6 +188,8 @@ sub albumLinks {
 			push @items, _item('Discogs', "https://www.discogs.com/release/$1");
 		}
 	}
+
+	unshift @items, @versionItems;
 
 	return @items ? \@items : undef;
 }

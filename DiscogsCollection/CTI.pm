@@ -56,6 +56,12 @@ my %TAGS = (
 	'MIXER'                         => 'mixer',
 	'LYRICIST'                      => 'lyricist',
 	'ENSEMBLE'                      => 'ensemble',
+	'ORIGINALYEAR'                  => 'original_year',
+	'ORIGINAL YEAR'                 => 'original_year',
+	'ORIGINALDATE'                  => 'original_year',
+	'ORIGINAL DATE'                 => 'original_year',
+	'ORIGDATE'                      => 'original_year',
+	'DISCOGS_DIGITAL'               => 'digital',    # computed when copying, see Match.pm
 );
 
 sub supportedTags { [ sort keys %TAGS ] }
@@ -178,8 +184,14 @@ sub sync {
 			WHERE d.field = ?');
 
 		while (my ($tag, $field) = each %$wanted) {
+			next if $field eq 'digital';
 			$insert->execute($tag, $field);
 			$count += $insert->rows;
+		}
+
+		# digital versions of the Discogs albums: computed now, as the library may have changed
+		if (my @digitalTags = grep { $wanted->{$_} eq 'digital' } keys %$wanted) {
+			$count += $class->_syncDigital(\@digitalTags);
 		}
 
 		Slim::Schema->forceCommit if main::SCANNER;
@@ -191,6 +203,45 @@ sub sync {
 	else {
 		main::INFOLOG && $log->is_info && $log->info("Copied $count custom tags into Custom Tag Importer's table: " . join(', ', sort keys %$wanted));
 	}
+}
+
+
+# DISCOGS_DIGITAL: where the album is available digitally ("Library", "TIDAL"...), or "No"
+sub _syncDigital {
+	my ($class, $tags) = @_;
+
+	require Plugins::DiscogsCollection::Match;
+	my $versions = Plugins::DiscogsCollection::Match->digitalVersions();
+
+	my $dbh = Slim::Schema->dbh;
+	my $tracks = $dbh->selectall_arrayref("SELECT id, url, urlmd5, album FROM tracks WHERE url LIKE 'discogs://%'");
+
+	my $insert = $dbh->prepare('INSERT INTO ' . CTI_TABLE . ' (track, url, urlmd5, type, attr, value, valuesort) VALUES (?, ?, ?, \'customtag\', ?, ?, ?)');
+
+	my $local = Slim::Utils::Strings::string('PLUGIN_DISCOGS_DIGITAL_LIBRARY');
+	my $none  = Slim::Utils::Strings::string('PLUGIN_DISCOGS_DIGITAL_NONE');
+
+	my %values;
+	my $count = 0;
+
+	foreach my $track (@$tracks) {
+		my ($id, $url, $urlmd5, $album) = @$track;
+
+		my $list = $values{$album} ||= do {
+			my %seen;
+			my @sources = grep { !$seen{$_}++ } map { $_->{source} || $local } @{ $versions->{$album} || [] };
+			@sources ? \@sources : [ $none ];
+		};
+
+		foreach my $tag (@$tags) {
+			foreach my $value (@$list) {
+				$insert->execute($id, $url, $urlmd5, $tag, $value, Slim::Utils::Text::ignoreCaseArticles($value));
+				$count++;
+			}
+		}
+	}
+
+	return $count;
 }
 
 
