@@ -115,16 +115,19 @@ sub _matches {
 	return $matchCache;
 }
 
-# the library (virtual library) the client is browsing, if any
-sub _libraryId {
-	my ($client, $filter) = @_;
-	my $id = ($filter && $filter->{library_id}) || Slim::Music::VirtualLibraries->getLibraryIdForClient($client);
-	return Slim::Music::VirtualLibraries->getRealId($id);
-}
+# Can a client open this album with the usual album view?
+# Clients open albums filtered by the virtual library they use: an album outside it (eg. the digital
+# version, while browsing "vinyl only") would be empty. Some clients (Material) don't tell the server
+# which library they use for the album info, so with virtual libraries we can't know: list the tracks.
+sub _canOpenAlbum {
+	my ($client, $albumId, $filter) = @_;
 
-sub _inLibrary {
-	my ($albumId, $libraryId) = @_;
-	return 1 unless $libraryId;
+	my $libraries = Slim::Music::VirtualLibraries->getLibraries() || {};
+	return 1 unless keys %$libraries;
+
+	my $libraryId = Slim::Music::VirtualLibraries->getRealId($filter && $filter->{library_id});
+	return 0 unless $libraryId;
+
 	return eval {
 		Slim::Schema->dbh->selectrow_array(
 			'SELECT 1 FROM library_track JOIN tracks ON tracks.id = library_track.track
@@ -134,8 +137,7 @@ sub _inLibrary {
 	} ? 1 : 0;
 }
 
-# An album outside the virtual library in use (eg. the digital version, while browsing "vinyl only"):
-# the clients would open it filtered by that library, ie. empty. List its tracks ourselves instead.
+# The tracks of an album, ready to play, whatever virtual library the client uses
 sub _albumTracksItem {
 	my ($albumId, $label, $title) = @_;
 
@@ -165,9 +167,9 @@ sub _albumTracksItem {
 }
 
 sub _albumItem {
-	my ($client, $albumId, $label, $title, $libraryId) = @_;
+	my ($client, $albumId, $label, $title, $filter) = @_;
 
-	return _albumTracksItem($albumId, $label, $title) unless _inLibrary($albumId, $libraryId);
+	return _albumTracksItem($albumId, $label, $title) unless _canOpenAlbum($client, $albumId, $filter);
 
 	my %actions = (
 		allAvailableActionsDefined => 1,
@@ -196,7 +198,6 @@ sub versionItems {
 
 	my $isDiscogs = (eval { $album->extid } || '') =~ /^discogs:(?:album|want):/;
 	my $library = Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_DIGITAL_LIBRARY');
-	my $libraryId = _libraryId($client, $filter);
 	my @items;
 
 	# copies in the collection first, then the wantlist, then the digital versions
@@ -211,7 +212,7 @@ sub versionItems {
 				. ' (' . ($version->{source} || $library) . ')';
 		}
 
-		push @items, _albumItem($client, $version->{id}, $label, $version->{title}, $libraryId);
+		push @items, _albumItem($client, $version->{id}, $label, $version->{title}, $filter);
 	}
 
 	return @items;

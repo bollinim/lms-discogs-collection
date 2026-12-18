@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.9.2] - 2026-12-18
+
+- Album versions with virtual libraries: Material doesn't tell the server which virtual library it uses for the album info, so 1.9.1 couldn't detect it. When virtual libraries exist, the other versions now always open as a list of their tracks, ready to play, whatever library is in use. Without virtual libraries they open in the usual album view.
+
 ## [1.9.1] - 2026-12-18
 
 - Album versions: a version outside the virtual library in use (e.g. the digital album while browsing a "vinyl only" library) now opens with its tracks, ready to play. Before, clients opened it filtered by that library, i.e. empty.
