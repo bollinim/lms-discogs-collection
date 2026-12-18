@@ -11,6 +11,7 @@ The imported albums are **not playable**, because they are physical media. If yo
 ## Features
 
 - Imports your whole Discogs collection, or a single collection folder.
+- Optionally imports your **wantlist** too, clearly marked (`[Wantlist]` title suffix, `DISCOGS_WANTLIST` tag), so you can browse the records you're looking for next to the ones you own - or leave them out with a virtual library.
 - Full tracklists, with vinyl sides mapped to discs (A/B → disc 1, C/D → disc 2, …) and correct track numbering per disc.
 - Cover art, year, label, catalogue number and format (e.g. `2×Vinyl, LP, Album`).
 - Discogs **genres** and/or **styles** imported as Lyrion genres (multiple genres per album).
@@ -102,6 +103,7 @@ In Lyrion: **Settings → Plugins → Discogs Collection** (or the plugin's sett
 | **Personal access token** | The token created above. Required. |
 | **Discogs username** | Optional. Empty = the owner of the token. Enter another user's name to import their *public* collection. |
 | **Collection folder** | `0` = all folders. To import a single folder, enter its numeric ID (the number in the folder's URL on discogs.com). |
+| **Wantlist** | Also import the records of your wantlist (records you already own are skipped). Their album title gets a suffix (default `[Wantlist]`) and the custom tag `DISCOGS_WANTLIST` is `Yes` for them, `No` for your collection. See [Wantlist](#wantlist). |
 | **Tracklists** | Import the full tracklist of each release. If disabled, each album gets a single placeholder track, which makes the import much faster. |
 | **Track position** | Optionally keep the Discogs position in the track title (e.g. `B2. Title`). |
 | **Genre** | *Discogs genres only*, *Discogs styles only*, or *Genres and styles*. |
@@ -182,7 +184,10 @@ CTI reads tags from files, so it can't see the Discogs albums. This plugin fills
 | `DISCOGS_RATING` | Your rating of the record on Discogs, 1–5 |
 | `DISCOGS_FOLDER` | The collection folder(s) the record is in |
 | `DISCOGS_DATE_ADDED` | When you added it to the collection, e.g. `2024-05-01` |
+| `DISCOGS_WANTLIST` | `Yes` for records of the wantlist, `No` for your collection |
 | `DISCOGS_<FIELD NAME>` | Any custom field of your collection, named in capitals with `_` for spaces: `DISCOGS_MEDIA_CONDITION`, `DISCOGS_SLEEVE_CONDITION`, `DISCOGS_NOTES`… |
+
+Wantlist records get their rating, date added and notes in `DISCOGS_RATING`, `DISCOGS_DATE_ADDED` and `DISCOGS_NOTES`.
 
 Your collection data (rating, folders, custom fields) is only visible to the owner of the collection: it is imported when the token belongs to the collection's owner.
 
@@ -219,6 +224,23 @@ Links open in the browser in Material and in the web interface; some apps (e.g. 
 
 ---
 
+## Wantlist
+
+With **Wantlist** enabled in the settings, the records of your Discogs wantlist are imported like those of your collection (tracklist, credits, cover, custom tags…), with three differences:
+
+- the album title gets the wantlist suffix, e.g. "Kind Of Blue [Wantlist]" (setting *Album title suffix for the wantlist*; empty = no suffix);
+- the custom tag `DISCOGS_WANTLIST` is `Yes` (and `No` for the records you own);
+- in the album info, other versions are listed as "In your Discogs wantlist".
+
+Records that are both in your collection and in your wantlist are imported once, as part of the collection. When you buy a record and add it to your collection, the next import turns the wantlist album into a collection album; when you remove it from the wantlist, it disappears from the library. The hourly check reads the wantlist too, so changes are picked up automatically.
+
+To keep the wantlist out of your normal browsing, create a virtual library without it (see below).
+
+With the [Virtual Library Creator](https://github.com/AF-1/lms-virtuallibrarycreator) plugin and `DISCOGS_WANTLIST` in Custom Tag Importer's list of tags, there are two ways:
+
+- **Exclude by value**: in your virtual library, *exclude* custom tag `DISCOGS_WANTLIST` = `Yes`. Simplest if you don't need a separate wantlist library. (Exclude `Yes`, not `No`: excluding `No` would hide your collection.)
+- **Exclude a virtual library**: create a virtual library **Wantlist** (custom tag `DISCOGS_WANTLIST` = `Yes`) and exclude it in your other virtual libraries (e.g. *Vinyl only*, *Everything*). You also get the wantlist as a library of its own - handy in a record shop.
+
 ## Virtual libraries
 
 The imported tracks are easy to select in virtual libraries or custom searches:
@@ -230,6 +252,9 @@ The imported tracks are easy to select in virtual libraries or custom searches:
 | 7" singles | content type = `dsc` **and** comment contains `7"` |
 | CDs / cassettes in the collection | content type = `dsc` **and** comment contains `CD` / `Cassette` |
 | Playable music only | content type ≠ `dsc` |
+| My collection, without the wantlist | content type = `dsc` **and** album title doesn't contain `[Wantlist]` |
+| Wantlist only | album title contains `[Wantlist]` (or, with Custom Tag Importer, `DISCOGS_WANTLIST` = `Yes`) |
+| Everything except the wantlist | album title doesn't contain `[Wantlist]` |
 
 SQL example (vinyl only):
 

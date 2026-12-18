@@ -4,8 +4,8 @@ package Plugins::DiscogsCollection::Importer;
 # Copyright (C) 2026 Michele Bollini, Claude
 # Licensed under the GNU General Public License v2 - see LICENSE
 
-# Runs in the scanner: reads the Discogs collection and stores every release
-# as a "virtual" album (non playable tracks) in the Lyrion library.
+# Runs in the scanner: reads the Discogs collection (and optionally the wantlist)
+# and stores every release as a "virtual" album (non playable tracks) in the Lyrion library.
 
 use strict;
 
@@ -99,20 +99,38 @@ sub scanCollection { if (main::SCANNER) {
 		return;
 	}
 
-	$progress->total(scalar @$releases || 1);
-
 	# your data about the records: custom fields and folders
 	my $fields  = Plugins::DiscogsCollection::API->getCollectionFields($username)  || {};
 	my $folders = Plugins::DiscogsCollection::API->getCollectionFolders($username) || {};
 
 	# the same release can be in the collection more than once: collect the data of all copies
 	my %copies;
-	push @{ $copies{ ($_->{basic_information} && $_->{basic_information}->{id}) || $_->{id} || 0 } }, $_ foreach @$releases;
+	push @{ $copies{ _releaseId($_) } }, $_ foreach @$releases;
+
+	# the records you'd like to have - unless you already own them
+	my ($wants, @wanted);
+	if ($prefs->get('importWantlist')) {
+		$progress->update(string('PLUGIN_DISCOGS_PROGRESS_READ_WANTLIST'));
+
+		# without the wantlist we'd delete its albums from the library: give up
+		$wants = Plugins::DiscogsCollection::API->getWantlist($username);
+		if (!$wants) {
+			$log->error('Could not read the Discogs wantlist.');
+			$progress->final();
+			return;
+		}
+
+		my %seenWant;
+		@wanted = grep { my $id = _releaseId($_); $id && !$copies{$id} && !$seenWant{$id}++ } @$wants;
+		$_->{_wantlist} = 1 foreach @wanted;
+	}
+
+	$progress->total((scalar @$releases + scalar @wanted) || 1);
 
 	my $fetchTracklists = $prefs->get('fetchTracklists');
 	my (%seen, $count);
 
-	foreach my $item (@$releases) {
+	foreach my $item (@$releases, @wanted) {
 		my $basic = $item->{basic_information} || next;
 		my $id = $basic->{id} || $item->{id} || next;
 
@@ -121,7 +139,9 @@ sub scanCollection { if (main::SCANNER) {
 
 		$progress->update(($basic->{title} || $id));
 
-		$item->{_collection} = _collectionData($copies{$id}, $fields, $folders);
+		$item->{_collection} = $item->{_wantlist}
+			? _wantlistData($item)
+			: _collectionData($copies{$id}, $fields, $folders);
 
 		my $wantOriginalYear = $prefs->get('originalYear');
 
@@ -163,14 +183,38 @@ sub scanCollection { if (main::SCANNER) {
 
 	# remember what we've imported, so the server can find out whether a rescan is needed
 	Plugins::DiscogsCollection::API->cache->set('collection_state',
-		Plugins::DiscogsCollection::API->collectionState($releases),
+		Plugins::DiscogsCollection::API->collectionState($releases, $wants),
 		'1y'
 	);
 
-	main::INFOLOG && $log->is_info && $log->info("Imported $count Discogs releases");
+	main::INFOLOG && $log->is_info && $log->info("Imported $count Discogs releases (" . scalar(@wanted) . " from the wantlist)");
 
 	return 1;
 } }
+
+sub _releaseId {
+	my $item = shift;
+	return ($item->{basic_information} && $item->{basic_information}->{id}) || $item->{id} || 0;
+}
+
+# rating, date added and notes of a wantlist record
+sub _wantlistData {
+	my ($want) = @_;
+
+	my %data;
+	$data{rating} = $want->{rating} if $want->{rating};
+
+	if (my ($date) = ($want->{date_added} || '') =~ /^(\d{4}-\d{2}-\d{2})/) {
+		$data{date_added} = $date;
+	}
+
+	# same tag as the "Notes" field of the collection: DISCOGS_NOTES
+	if (defined $want->{notes} && $want->{notes} =~ /\S/) {
+		$data{fields}->{NOTES} = [ $want->{notes} ];
+	}
+
+	return \%data;
+}
 
 # rating, folders, date added and custom fields of all copies of a release
 sub _collectionData {

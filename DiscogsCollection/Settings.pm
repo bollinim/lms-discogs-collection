@@ -25,7 +25,7 @@ sub page {
 }
 
 sub prefs {
-	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions));
+	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions));
 }
 
 sub handler {
@@ -48,6 +48,7 @@ sub handler {
 		$params->{pref_digitalVersions} ||= 0;
 		$params->{pref_genreMode} = 'genres' unless ($params->{pref_genreMode} || '') =~ /^(?:genres|styles|both)$/;
 		$params->{pref_positionInTitle} ||= 0;
+		$params->{pref_importWantlist}  ||= 0;
 
 		for (qw(pref_ctiStyleTag pref_ctiUrlTag)) {
 			next unless defined $params->{$_};
@@ -56,9 +57,9 @@ sub handler {
 			$params->{$_} =~ s/^\s+|\s+$//g;
 		}
 
-		for (qw(pref_username pref_token pref_titleSuffix)) {
+		for (qw(pref_username pref_token pref_titleSuffix pref_wantlistSuffix)) {
 			next unless defined $params->{$_};
-			$params->{$_} =~ s/^\s+|\s+$//g unless $_ eq 'pref_titleSuffix';
+			$params->{$_} =~ s/^\s+|\s+$//g unless $_ =~ /Suffix$/;
 		}
 
 		$params->{pref_folderId} = ($params->{pref_folderId} || 0) =~ /^(\d+)$/ ? $1 : 0;
@@ -72,7 +73,7 @@ sub handler {
 			}
 		}
 
-		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix)) {
+		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix)) {
 			my $old = $prefs->get($pref);
 			my $new = $params->{"pref_$pref"};
 			$old = '' unless defined $old;

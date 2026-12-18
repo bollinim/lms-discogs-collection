@@ -67,6 +67,7 @@ my %TAGS = (
 	'DISCOGS_RATING'                => 'rating',
 	'DISCOGS_FOLDER'                => 'folder',
 	'DISCOGS_DATE_ADDED'            => 'date_added',
+	'DISCOGS_WANTLIST'              => 'wantlist',
 	# DISCOGS_<custom field>, e.g. DISCOGS_MEDIA_CONDITION, DISCOGS_NOTES: see wantedTags
 );
 
@@ -185,7 +186,12 @@ sub sync {
 	my $wanted = $class->wantedTags;
 	my $count = 0;
 
+	# in the server every statement is committed on its own: write everything in one transaction
+	my $transaction = $dbh->{AutoCommit};
+
 	eval {
+		$dbh->begin_work if $transaction;
+
 		_ensureTable();
 
 		$dbh->do('DELETE FROM ' . CTI_TABLE . " WHERE url LIKE 'discogs://%'");
@@ -206,11 +212,13 @@ sub sync {
 			$count += $class->_syncDigital(\@digitalTags);
 		}
 
+		$dbh->commit if $transaction;
 		Slim::Schema->forceCommit if main::SCANNER;
 	};
 
 	if ($@) {
 		$log->error("Failed to copy custom tags into Custom Tag Importer's table: $@");
+		eval { $dbh->rollback } if $transaction;
 	}
 	else {
 		main::INFOLOG && $log->is_info && $log->info("Copied $count custom tags into Custom Tag Importer's table: " . join(', ', sort keys %$wanted));

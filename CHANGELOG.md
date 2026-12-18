@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0] - 2026-12-18
+
+- Wantlist: optionally import the records of your Discogs wantlist too (setting *Wantlist*). They get a title suffix (default `[Wantlist]`) and the custom tag `DISCOGS_WANTLIST` = `Yes` (`No` for your collection), to include or exclude them in virtual libraries. Records you already own are skipped; a record you buy becomes a collection album at the next import. Wantlist rating, date added and notes go into `DISCOGS_RATING`, `DISCOGS_DATE_ADDED` and `DISCOGS_NOTES`. The hourly check also reads the wantlist.
+- Album info: other versions in the wantlist are listed as "In your Discogs wantlist".
+- Copying the tags into Custom Tag Importer's table runs in a single database transaction in the server (faster with large collections).
+
 ## [1.8.0] - 2026-12-18
 
 - Your collection data as Custom Tag Importer tags: `DISCOGS_RATING` (your rating, 1–5), `DISCOGS_FOLDER` (collection folder), `DISCOGS_DATE_ADDED`, and every custom field of your collection as `DISCOGS_<FIELD NAME>`: `DISCOGS_MEDIA_CONDITION`, `DISCOGS_SLEEVE_CONDITION`, `DISCOGS_NOTES`…

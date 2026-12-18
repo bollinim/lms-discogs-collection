@@ -143,16 +143,16 @@ sub versionItems {
 
 	return () unless $prefs->get('digitalVersions');
 
-	my $isDiscogs = (eval { $album->extid } || '') =~ /^discogs:album:/;
+	my $isDiscogs = (eval { $album->extid } || '') =~ /^discogs:(?:album|want):/;
 	my $library = Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_DIGITAL_LIBRARY');
 	my @items;
 
-	# copies in the collection first, then the digital versions
-	foreach my $version (sort { $b->{discogs} <=> $a->{discogs} || lc($a->{title}) cmp lc($b->{title}) } @{ _matches()->{ $album->id } || [] }) {
+	# copies in the collection first, then the wantlist, then the digital versions
+	foreach my $version (sort { $b->{discogs} <=> $a->{discogs} || ($a->{wanted} || 0) <=> ($b->{wanted} || 0) || lc($a->{title}) cmp lc($b->{title}) } @{ _matches()->{ $album->id } || [] }) {
 		my $label;
 
 		if ($version->{discogs}) {
-			$label = Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_IN_COLLECTION');
+			$label = Slim::Utils::Strings::cstring($client, $version->{wanted} ? 'PLUGIN_DISCOGS_IN_WANTLIST' : 'PLUGIN_DISCOGS_IN_COLLECTION');
 		}
 		else {
 			$label = Slim::Utils::Strings::cstring($client, $isDiscogs ? 'PLUGIN_DISCOGS_DIGITAL_VERSION' : 'PLUGIN_DISCOGS_OTHER_VERSION')
@@ -184,7 +184,7 @@ sub albumLinks {
 
 	if (!@items) {
 		my $extid = eval { $album->extid } || '';
-		if ($extid =~ /^discogs:album:(\d+)$/) {
+		if ($extid =~ /^discogs:(?:album|want):(\d+)$/) {
 			push @items, _item('Discogs', "https://www.discogs.com/release/$1");
 		}
 	}
