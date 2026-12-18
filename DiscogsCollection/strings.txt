@@ -104,6 +104,62 @@ PLUGIN_DISCOGS_SORT_LABEL
 	EN	Sort people by last name (e.g. "Davis, Miles")
 	IT	Ordina le persone per cognome (es. "Davis, Miles")
 
+PLUGIN_DISCOGS_YEAR
+	EN	Year
+	IT	Anno
+
+PLUGIN_DISCOGS_YEAR_DESC
+	EN	Discogs knows the year of each pressing and, through its "master release", the year the album first came out. With this option, a 2016 reissue of a 1959 album is listed under 1959; the pressing year is added to the comment. Needs one more request per album on the first import.
+	IT	Discogs conosce l'anno di ogni stampa e, tramite la sua "master release", l'anno della prima uscita dell'album. Con questa opzione una ristampa del 2016 di un album del 1959 viene messa nel 1959; l'anno della stampa finisce nel commento. Al primo import serve una richiesta in più per album.
+
+PLUGIN_DISCOGS_YEAR_LABEL
+	EN	Use the year of the first release of the album
+	IT	Usa l'anno della prima uscita dell'album
+
+PLUGIN_DISCOGS_PRESSING_LABEL
+	EN	Pressing
+	IT	Stampa
+
+PLUGIN_DISCOGS_DIGITAL
+	EN	Album versions
+	IT	Versioni degli album
+
+PLUGIN_DISCOGS_DIGITAL_DESC
+	EN	Groups the versions of the same album: albums with the same title (edition notes like "(Remaster)" or "[Deluxe]" are ignored) and a common artist - the Discogs albums, your files and albums of online services (TIDAL, Qobuz...) added to the library. The album info of each version lists the others, ready to play: the digital versions of a Discogs album, the copy in your collection of a digital album, the remaster of an original. With Custom Tag Importer, the tag DISCOGS_DIGITAL says where a Discogs album is available ("Library", "TIDAL"...) or "No", e.g. for a "to be digitised" virtual library.
+	IT	Raggruppa le versioni dello stesso album: album con lo stesso titolo (diciture come "(Remaster)" o "[Deluxe]" vengono ignorate) e un artista in comune - gli album Discogs, i tuoi file e gli album dei servizi online (TIDAL, Qobuz...) aggiunti alla libreria. Le Info album di ogni versione elencano le altre, pronte da ascoltare: le versioni digitali di un disco Discogs, la copia in collezione di un album digitale, la rimasterizzazione di un originale. Con Custom Tag Importer, il tag DISCOGS_DIGITAL dice dove un disco Discogs è disponibile ("Libreria", "TIDAL"...) oppure "No", ad esempio per una virtual library "da digitalizzare".
+
+PLUGIN_DISCOGS_DIGITAL_LABEL
+	EN	Show the other versions of an album in the album info
+	IT	Mostra le altre versioni di un album nelle Info album
+
+PLUGIN_DISCOGS_DIGITAL_VERSION
+	EN	Digital version
+	IT	Versione digitale
+
+PLUGIN_DISCOGS_OTHER_VERSION
+	EN	Other version
+	IT	Altra versione
+
+PLUGIN_DISCOGS_DIGITAL_LIBRARY
+	EN	Library
+	IT	Libreria
+
+PLUGIN_DISCOGS_DIGITAL_NONE
+	EN	No
+	IT	No
+
+PLUGIN_DISCOGS_IN_COLLECTION
+	EN	In your Discogs collection
+	IT	Nella tua collezione Discogs
+
+PLUGIN_DISCOGS_REFRESH
+	EN	Download all data again
+	IT	Riscarica tutti i dati
+
+PLUGIN_DISCOGS_REFRESH_DESC
+	EN	"Download all data again" forgets the cached details of releases and artists (kept up to 6 months) and imports the whole collection again, e.g. after corrections on Discogs. It is as slow as the first import.
+	IT	"Riscarica tutti i dati" dimentica i dettagli di dischi e artisti in cache (tenuti fino a 6 mesi) e reimporta tutta la collezione, ad esempio dopo correzioni su Discogs. È lento come il primo import.
+
 PLUGIN_DISCOGS_ROLES
 	EN	Composers and performers
 	IT	Compositori e interpreti

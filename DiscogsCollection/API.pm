@@ -25,8 +25,9 @@ use constant URI_PREFIX    => 'discogs://';
 use constant PER_PAGE      => 100;
 use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated requests/minute
 use constant RELEASE_TTL   => '180 days';
+use constant NOT_FOUND_TTL => '30 days';
 use constant DATA_VERSION  => 4;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.6 +https://github.com/bollinim/lms-discogs-collection';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.7 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -46,6 +47,8 @@ $prefs->init({
 	sortArtists     => 1,
 	separateComposers => 1,   # classical: composers are not album artists
 	infoLinks       => 1,     # clickable links in track/album info
+	originalYear    => 1,     # use the year of the first release (master) as YEAR
+	digitalVersions => 1,     # link Discogs albums and their digital versions in album info
 	ctiStyleTag     => 'STYLE', # custom tags for the Custom Tag Importer plugin
 	ctiUrlTag       => 'WWW',
 	positionInTitle => 0,
@@ -56,6 +59,7 @@ $prefs->init({
 my $cache;
 my $json = JSON::XS->new->utf8;
 my $lastCall = 0;
+my $lastStatus = 0;   # HTTP status of the last synchronous request
 
 sub cache { $cache ||= Slim::Utils::Cache->new('discogs', 1) }
 
@@ -64,7 +68,7 @@ sub hasCredentials { $prefs->get('token') ? 1 : 0 }
 # Settings which change the way albums are imported. When they change, a rescan is needed.
 sub prefsSignature {
 	return md5_hex(join('|', (map { defined $prefs->get($_) ? $prefs->get($_) : '' }
-		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists separateComposers)), genreMode(), DATA_VERSION));
+		qw(username folderId fetchTracklists positionInTitle titleSuffix sortArtists separateComposers originalYear)), genreMode(), DATA_VERSION));
 }
 
 sub genreMode {
@@ -123,6 +127,7 @@ sub _syncGet { if (main::SCANNER) {
 		main::INFOLOG && $log->is_info && $log->info("GET $url");
 		my $http = Slim::Networking::SimpleSyncHTTP->new({ timeout => 30 })->get($url, _headers());
 		my $code = $http->code || 0;
+		$lastStatus = $code;
 
 		if ($code == 200) {
 			my $result = eval { $json->decode($http->content) };
@@ -203,16 +208,24 @@ sub getCollection { if (main::SCANNER) {
 	return \@releases;
 } }
 
+# $needMaster: the caller needs the master_id, refetch cached data which doesn't have it (1.6 and older)
 sub getRelease { if (main::SCANNER) {
-	my ($class, $id) = @_;
+	my ($class, $id, $needMaster) = @_;
 
-	# v3: includes credits, country, release date, labels and barcodes
+	# v3: includes credits, country, release date, labels and barcodes (+ master_id since 1.7)
 	my $cacheKey = 'release3_' . $id;
 	if (my $cached = $class->cache->get($cacheKey)) {
-		return $cached;
+		return if $cached->{notFound};
+		return $cached unless $needMaster && !exists $cached->{master_id};
 	}
 
-	my $release = $class->_syncGet("/releases/$id") || return;
+	my $release = $class->_syncGet("/releases/$id");
+
+	if (!$release) {
+		# gone from Discogs (merged or deleted): don't ask again for a while
+		$class->cache->set($cacheKey, { notFound => 1 }, NOT_FOUND_TTL) if $lastStatus == 404;
+		return;
+	}
 
 	# only keep what we need
 	my $slim = {
@@ -229,11 +242,38 @@ sub getRelease { if (main::SCANNER) {
 		released  => $release->{released},
 		labels    => $release->{labels},
 		barcodes  => [ map { $_->{value} } grep { ($_->{type} || '') eq 'Barcode' && $_->{value} } @{ $release->{identifiers} || [] } ],
+		master_id => $release->{master_id} || 0,
 	};
 
 	$class->cache->set($cacheKey, $slim, RELEASE_TTL);
 	return $slim;
 } }
+
+# year of the first release of a "master" (all editions of an album)
+sub getMasterYear { if (main::SCANNER) {
+	my ($class, $masterId) = @_;
+
+	return unless $masterId;
+
+	my $cacheKey = 'master_' . $masterId;
+	my $cached = $class->cache->get($cacheKey);
+	return $cached->{year} if $cached;
+
+	my $master = $class->_syncGet("/masters/$masterId");
+
+	if ($master || $lastStatus == 404) {
+		$class->cache->set($cacheKey, { year => ($master && $master->{year}) || 0 }, $master ? RELEASE_TTL : NOT_FOUND_TTL);
+	}
+
+	return $master ? $master->{year} : undef;
+} }
+
+# forget everything we know about releases, masters and artists
+sub clearCache {
+	my ($class) = @_;
+	eval { $class->cache->clear() };
+	$log->error("Failed to clear the Discogs cache: $@") if $@;
+}
 
 # Is this artist a person (as opposed to a group)? Needed to build "Lastname, Firstname" sort names.
 sub getArtistInfo { if (main::SCANNER) {
@@ -499,7 +539,7 @@ my %creditFields = (
 );
 
 sub _customTagValues {
-	my ($class, $releaseId, $basic, $details, $track, $i, $positions, $mainFormat) = @_;
+	my ($class, $releaseId, $basic, $details, $track, $i, $positions, $mainFormat, $item) = @_;
 
 	my %values;
 	my $add = sub {
@@ -522,6 +562,8 @@ sub _customTagValues {
 	$add->(artist_link => map { "https://www.discogs.com/artist/$_->{id}" } grep { $_->{id} } @artists);
 
 	$add->(media => $mainFormat);
+
+	$add->(original_year => $item->{_originalYear}) if $item && $item->{_originalYear};
 
 	if ($details) {
 		$add->(country => $details->{country});
@@ -631,7 +673,10 @@ sub buildTracks {
 	my %seenGenre;
 	@genres = grep { $_ && !$seenGenre{lc $_}++ } @genres;
 
-	my $year = ($details && $details->{year}) || $basic->{year};
+	# year of this edition, and of the first release of the album (from its "master")
+	my $pressingYear = ($details && $details->{year}) || $basic->{year};
+	my $originalYear = $item->{_originalYear};
+	my $year = ($prefs->get('originalYear') && $originalYear) ? $originalYear : $pressingYear;
 	my $cover = ($details && $details->{cover}) || $basic->{cover_image} || $basic->{thumb};
 	$cover = undef if $cover && $cover =~ /spacer\.gif/;
 
@@ -641,6 +686,7 @@ sub buildTracks {
 	my $comment = join(' · ', grep { $_ } $formatText,
 		$label ? join(' – ', grep { $_ && $_ ne 'none' } $label->{name}, $label->{catno}) : '',
 		@discogsStyles ? Slim::Utils::Strings::string('PLUGIN_DISCOGS_STYLE_LABEL') . ': ' . join(', ', @discogsStyles) : '',
+		($pressingYear && $year && $pressingYear != $year) ? Slim::Utils::Strings::string('PLUGIN_DISCOGS_PRESSING_LABEL') . ": $pressingYear" : '',
 		"discogs.com/release/$releaseId");
 
 	my %album = (
@@ -752,7 +798,7 @@ sub buildTracks {
 		delete $attributes->{$_} for grep { !defined $attributes->{$_} } keys %$attributes;
 
 		# extra data for the Custom Tag Importer integration - removed before the track is stored
-		$attributes->{_customTags} = $class->_customTagValues($releaseId, $basic, $details, $t, $i, \@positions, $mainFormat);
+		$attributes->{_customTags} = $class->_customTagValues($releaseId, $basic, $details, $t, $i, \@positions, $mainFormat, $item);
 
 		push @tracks, $attributes;
 	}

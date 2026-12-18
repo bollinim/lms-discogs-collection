@@ -59,7 +59,7 @@ sub initPlugin {
 }
 
 sub _onCTIScanDone { _syncCustomTags() }
-sub _onRescanDone  { _syncCustomTags() }
+sub _onRescanDone  { Plugins::DiscogsCollection::Links->resetMatches(); _syncCustomTags() }
 
 sub _syncCustomTags {
 	Slim::Utils::Timers::killTimers(undef, \&_doSyncCustomTags);

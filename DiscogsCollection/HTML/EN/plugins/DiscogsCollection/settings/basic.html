@@ -43,9 +43,19 @@
 		<label for="sortArtists">[% "PLUGIN_DISCOGS_SORT_LABEL" | string %]</label>
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_DISCOGS_YEAR" desc="PLUGIN_DISCOGS_YEAR_DESC" %]
+		<input type="checkbox" name="pref_originalYear" id="originalYear" value="1" [% IF prefs.pref_originalYear %]checked[% END %] />
+		<label for="originalYear">[% "PLUGIN_DISCOGS_YEAR_LABEL" | string %]</label>
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_DISCOGS_ROLES" desc="PLUGIN_DISCOGS_ROLES_DESC" %]
 		<input type="checkbox" name="pref_separateComposers" id="separateComposers" value="1" [% IF prefs.pref_separateComposers %]checked[% END %] />
 		<label for="separateComposers">[% "PLUGIN_DISCOGS_ROLES_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_DIGITAL" desc="PLUGIN_DISCOGS_DIGITAL_DESC" %]
+		<input type="checkbox" name="pref_digitalVersions" id="digitalVersions" value="1" [% IF prefs.pref_digitalVersions %]checked[% END %] />
+		<label for="digitalVersions">[% "PLUGIN_DISCOGS_DIGITAL_LABEL" | string %]</label>
 	[% END %]
 
 	[% WRAPPER setting title="PLUGIN_DISCOGS_LINKS" desc="PLUGIN_DISCOGS_LINKS_DESC" %]
@@ -74,6 +84,8 @@
 		[% END %]
 		<br/>
 		<input type="submit" name="rescan" class="stdclick" value="[% "PLUGIN_DISCOGS_RESCAN" | string %]" [% IF scanning %]disabled[% END %] />
+		<input type="submit" name="refreshData" class="stdclick" value="[% "PLUGIN_DISCOGS_REFRESH" | string %]" [% IF scanning %]disabled[% END %] />
+		<div style="margin-top: 6px">[% "PLUGIN_DISCOGS_REFRESH_DESC" | string %]</div>
 	[% END %]
 
 [% PROCESS settings/footer.html %]

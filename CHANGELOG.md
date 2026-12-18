@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0] - 2026-12-17
+
+- Original year: albums are listed under the year of their first release (from the Discogs "master release"), not the year of the pressing; the pressing year goes into the comment. Custom tag `ORIGINALYEAR` (also `ORIGINAL YEAR`, `ORIGINALDATE`, `ORIGDATE`).
+- Album versions: the album info of every album lists its other versions - same title (ignoring edition notes like "(Remaster)") and a common artist: the digital versions of a Discogs album (your files, TIDAL, Qobuz… albums added to the library), the copy in the Discogs collection of a digital album, the remaster of an original. Lyrion has no way to stack album versions: this is the closest thing. Custom tag `DISCOGS_DIGITAL`: where the album is available ("Library", "TIDAL"…) or "No".
+- "Download all data again" button: clears the cached Discogs data and imports the collection again.
+- Releases removed from Discogs (404) are no longer requested on every scan.
+
 ## [1.6.0] - 2026-12-15
 
 - Clickable links in the track and album info: web addresses stored by Custom Tag Importer (`WWW`, `URL_DISCOGS_RELEASE_SITE`, `DISCOGS_ARTIST_LINK`…), for your files and for the Discogs albums, with the display names configured in Custom Tag Importer. Without Custom Tag Importer, Discogs albums get a link to their release page. Links open in the browser in Material and in the web interface.
