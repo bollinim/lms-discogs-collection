@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.9.1] - 2026-12-18
+
+- Album versions: a version outside the virtual library in use (e.g. the digital album while browsing a "vinyl only" library) now opens with its tracks, ready to play. Before, clients opened it filtered by that library, i.e. empty.
+
 ## [1.9.0] - 2026-12-18
 
 - Wantlist: optionally import the records of your Discogs wantlist too (setting *Wantlist*). They get a title suffix (default `[Wantlist]`) and the custom tag `DISCOGS_WANTLIST` = `Yes` (`No` for your collection), to include or exclude them in virtual libraries. Records you already own are skipped; a record you buy becomes a collection album at the next import. Wantlist rating, date added and notes go into `DISCOGS_RATING`, `DISCOGS_DATE_ADDED` and `DISCOGS_NOTES`. The hourly check also reads the wantlist.
