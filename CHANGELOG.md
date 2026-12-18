@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.8.0] - 2026-12-18
+
+- Your collection data as Custom Tag Importer tags: `DISCOGS_RATING` (your rating, 1–5), `DISCOGS_FOLDER` (collection folder), `DISCOGS_DATE_ADDED`, and every custom field of your collection as `DISCOGS_<FIELD NAME>`: `DISCOGS_MEDIA_CONDITION`, `DISCOGS_SLEEVE_CONDITION`, `DISCOGS_NOTES`…
+- Changes to ratings, folders, notes and custom fields on Discogs are now detected: the hourly check reads the whole collection (one request per 100 records) and starts an import when anything changed.
+
 ## [1.7.0] - 2026-12-17
 
 - Original year: albums are listed under the year of their first release (from the Discogs "master release"), not the year of the pressing; the pressing year goes into the comment. Custom tag `ORIGINALYEAR` (also `ORIGINAL YEAR`, `ORIGINALDATE`, `ORIGDATE`).

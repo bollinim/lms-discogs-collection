@@ -12,6 +12,7 @@ use strict;
 use utf8;
 
 use Digest::MD5 qw(md5_hex);
+use Encode ();
 use HTTP::Date ();
 use JSON::XS ();
 use Time::HiRes ();
@@ -27,7 +28,7 @@ use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated request
 use constant RELEASE_TTL   => '180 days';
 use constant NOT_FOUND_TTL => '30 days';
 use constant DATA_VERSION  => 4;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.7 +https://github.com/bollinim/lms-discogs-collection';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.8 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -75,9 +76,27 @@ sub genreMode {
 	return $prefs->get('genreMode') || ($prefs->get('useStyles') ? 'styles' : 'genres');
 }
 
+# Fingerprint of the collection: its records and the data you can change on Discogs
+# (rating, folder, notes and custom fields). Any change triggers a new import.
 sub collectionState {
-	my ($class, $count, $latestInstance) = @_;
-	return join('|', $count || 0, $latestInstance || '', $class->prefsSignature);
+	my ($class, $releases) = @_;
+
+	# built as plain text: the same data must give the same result in the scanner and in the server
+	my @lines = map {
+		my $notes = join(';', map { ($_->{field_id} || 0) . '=' . ($_->{value} // '') } sort { ($a->{field_id} || 0) <=> ($b->{field_id} || 0) } @{ $_->{notes} || [] });
+		join('|', $_->{instance_id} || '', $_->{id} || '', $_->{rating} || 0, $_->{folder_id} || 0, $notes);
+	} @{ $releases || [] };
+
+	return md5_hex(Encode::encode_utf8(join("\n", sort @lines))) . '|' . $class->prefsSignature;
+}
+
+# "Media Condition" -> "MEDIA_CONDITION"
+sub customFieldKey {
+	my ($class, $name) = @_;
+	$name = uc($name // '');
+	$name =~ s/[^A-Z0-9]+/_/g;
+	$name =~ s/^_+|_+$//g;
+	return $name;
 }
 
 sub _url {
@@ -209,6 +228,20 @@ sub getCollection { if (main::SCANNER) {
 } }
 
 # $needMaster: the caller needs the master_id, refetch cached data which doesn't have it (1.6 and older)
+# collection custom fields ("Media Condition", "Sleeve Condition", "Notes"...): { id => name }
+sub getCollectionFields { if (main::SCANNER) {
+	my ($class, $username) = @_;
+	my $result = $class->_syncGet('/users/' . uri_escape_utf8($username) . '/collection/fields') || {};
+	return { map { $_->{id} => $_->{name} } grep { $_->{id} && $_->{name} } @{ $result->{fields} || [] } };
+} }
+
+# collection folders: { id => name }
+sub getCollectionFolders { if (main::SCANNER) {
+	my ($class, $username) = @_;
+	my $result = $class->_syncGet('/users/' . uri_escape_utf8($username) . '/collection/folders') || {};
+	return { map { $_->{id} => $_->{name} } grep { $_->{id} && $_->{name} } @{ $result->{folders} || [] } };
+} }
+
 sub getRelease { if (main::SCANNER) {
 	my ($class, $id, $needMaster) = @_;
 
@@ -375,25 +408,48 @@ sub getUsernameAsync {
 	});
 }
 
-# get number of items and the latest addition, to find out whether we need a rescan
+# read the whole collection (one request per 100 records) and return its fingerprint,
+# to find out whether something changed since the last import
 sub getCollectionStateAsync {
 	my ($class, $cb) = @_;
 
 	$class->getUsernameAsync(sub {
 		my $username = shift || return $cb->();
 
-		$class->_asyncGet(_collectionPath($username), {
-			page       => 1,
-			per_page   => 1,
-			sort       => 'added',
-			sort_order => 'desc',
-		}, sub {
-			my $result = shift;
-			return $cb->() unless $result && ref $result eq 'HASH' && $result->{pagination};
+		my @releases;
+		my $getPage;
 
-			my $latest = ($result->{releases} && $result->{releases}->[0]) ? $result->{releases}->[0]->{instance_id} : '';
-			$cb->($class->collectionState($result->{pagination}->{items}, $latest), $username);
-		});
+		$getPage = sub {
+			my $page = shift;
+
+			$class->_asyncGet(_collectionPath($username), {
+				page       => $page,
+				per_page   => PER_PAGE,
+				sort       => 'added',
+				sort_order => 'desc',
+			}, sub {
+				my $result = shift;
+
+				if (!$result || ref $result ne 'HASH' || ref $result->{releases} ne 'ARRAY') {
+					undef $getPage;
+					return $cb->();
+				}
+
+				push @releases, @{ $result->{releases} };
+				my $pages = ($result->{pagination} && $result->{pagination}->{pages}) || 1;
+
+				if ($page < $pages) {
+					# stay below the Discogs rate limit
+					Slim::Utils::Timers::setTimer(undef, time() + MIN_INTERVAL, sub { $getPage->($page + 1) });
+					return;
+				}
+
+				undef $getPage;
+				$cb->($class->collectionState(\@releases), $username);
+			});
+		};
+
+		$getPage->(1);
 	});
 }
 
@@ -564,6 +620,17 @@ sub _customTagValues {
 	$add->(media => $mainFormat);
 
 	$add->(original_year => $item->{_originalYear}) if $item && $item->{_originalYear};
+
+	# your data about this record in the collection: rating, folder, date added, custom fields
+	if (my $collection = $item && $item->{_collection}) {
+		$add->(rating     => $collection->{rating}) if $collection->{rating};
+		$add->(folder     => @{ $collection->{folders} || [] });
+		$add->(date_added => $collection->{date_added}) if $collection->{date_added};
+
+		while (my ($key, $values) = each %{ $collection->{fields} || {} }) {
+			$add->("cf_$key" => @$values);
+		}
+	}
 
 	if ($details) {
 		$add->(country => $details->{country});
