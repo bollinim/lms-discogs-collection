@@ -91,16 +91,25 @@ sub _ctiLinks {
 }
 
 sub trackLinks {
-	my ($client, $url, $track) = @_;
+	my ($client, $url, $track, undef, undef, $filter) = @_;
 
-	return unless $prefs->get('infoLinks') && blessed($track) && $track->can('id') && $track->id;
+	return unless blessed($track) && $track->can('id') && $track->id;
 
-	my @items = map { _item(_ctiLabel($_->[0]), $_->[1]) } @{ _ctiLinks($track->id) };
+	# the other versions of the album (eg. the digital copy of a record): also in the track info,
+	# where you land from a track of the album
+	my $album = eval { $track->album };
+	my @items = blessed($album) ? versionItems($client, $album, $filter) : ();
+
+	return @items ? \@items : undef unless $prefs->get('infoLinks');
+
+	my @links = map { _item(_ctiLabel($_->[0]), $_->[1]) } @{ _ctiLinks($track->id) };
 
 	# Discogs albums, without Custom Tag Importer
-	if (!@items && ($track->url || '') =~ m{^discogs://release/(\d+)/}) {
-		push @items, _item('Discogs', "https://www.discogs.com/release/$1");
+	if (!@links && ($track->url || '') =~ m{^discogs://release/(\d+)/}) {
+		push @links, _item('Discogs', "https://www.discogs.com/release/$1");
 	}
+
+	push @items, @links;
 
 	return @items ? \@items : undef;
 }

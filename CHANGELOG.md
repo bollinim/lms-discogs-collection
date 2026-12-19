@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.9.4] - 2026-12-19
+
+- The other versions of the album (e.g. the digital copy of a record) are also listed in the track info, not only in the album info.
+
 ## [1.9.3] - 2026-12-18
 
 - Album versions with virtual libraries: the entries were inactive in Material (1.9.2). They now use their own command (`discogscollection items`), which opens the list of tracks and plays them whatever virtual library is in use.
