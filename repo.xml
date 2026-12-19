@@ -4,15 +4,15 @@
 		<title lang="EN">Discogs Collection Repository</title>
 	</details>
 	<plugins>
-		<plugin name="DiscogsCollection" version="1.10.1" minTarget="8.0" maxTarget="*">
+		<plugin name="DiscogsCollection" version="1.10.2" minTarget="8.0" maxTarget="*">
 			<title lang="EN">Discogs Collection</title>
 			<title lang="IT">Collezione Discogs</title>
 			<desc lang="EN">Import your Discogs collection into the music library as (non playable) albums: vinyl, CDs and cassettes next to your digital music.</desc>
 			<desc lang="IT">Importa la tua collezione Discogs nella libreria musicale come album (non riproducibili): vinili, CD e cassette accanto alla musica digitale.</desc>
 			<changes lang="EN">See https://github.com/bollinim/lms-discogs-collection/blob/master/CHANGELOG.md</changes>
 			<category>musicservices</category>
-			<url>https://github.com/bollinim/lms-discogs-collection/releases/download/v1.10.1/DiscogsCollection-1.10.1.zip</url>
-			<sha>7016355a8c580e576cc48b6ac2b5de885b112819</sha>
+			<url>https://github.com/bollinim/lms-discogs-collection/releases/download/v1.10.2/DiscogsCollection-1.10.2.zip</url>
+			<sha>59348803289134e528d08ec0c131b516a9f236e3</sha>
 			<link>https://github.com/bollinim/lms-discogs-collection</link>
 			<icon>https://raw.githubusercontent.com/bollinim/lms-discogs-collection/master/DiscogsCollection/HTML/EN/plugins/DiscogsCollection/html/images/icon.png</icon>
 			<creator>Michele Bollini</creator>
