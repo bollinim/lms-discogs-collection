@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.10.1] - 2026-12-19
+
+- Sorting the artists of other services: the progress is now shown while the artists are looked up on Discogs, and the scanner no longer keeps the database locked meanwhile (it commits every few seconds and writes the sort names at the end).
+
 ## [1.10.0] - 2026-12-19
 
 - Sort names for the artists of other services (setting *Also the artists of other services*): artists known only from TIDAL or other online services (not in your files nor in your Discogs collection) are looked up on Discogs after each scan and get "Last, First" if they're people. Lookups are cached for 6 months; artists that already have a sort name are left alone.
