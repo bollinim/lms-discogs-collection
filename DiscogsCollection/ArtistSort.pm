@@ -84,27 +84,38 @@ sub run { if (main::SCANNER) {
 		every => 1,
 	});
 
-	my $dbh = Slim::Schema->dbh;
-	my $update = $dbh->prepare_cached('UPDATE contributors SET namesort = ? WHERE id = ?');
-	my $count = 0;
+	# The scanner writes in a transaction: commit now and then, so that the progress is visible
+	# and the server isn't locked out of the database while we wait for Discogs.
+	Slim::Schema->forceCommit;
+
+	# first ask Discogs (slow: about one artist per second)...
+	my @sorts;
+	my $lastCommit = time();
 
 	foreach my $artist (@todo) {
 		my ($id, $name, $namesort) = @$artist;
 
 		$progress->update($name);
 
+		if (time() - $lastCommit >= 5) {
+			Slim::Schema->forceCommit;
+			$lastCommit = time();
+		}
+
 		my $sort = $overrides->{lc $name} || Plugins::DiscogsCollection::API->sortNameByName($name);
 		next unless $sort;
 
 		$sort = Slim::Utils::Text::ignoreCaseArticles($sort);
-		next if $sort eq ($namesort || '');
-
-		$update->execute($sort, $id);
-		$count++;
+		push @sorts, [ $sort, $id ] if $sort ne ($namesort || '');
 	}
 
-	Slim::Schema->forceCommit;
+	# ...then write everything at once
+	my $update = Slim::Schema->dbh->prepare_cached('UPDATE contributors SET namesort = ? WHERE id = ?');
+	$update->execute(@$_) foreach @sorts;
+	my $count = scalar @sorts;
+
 	$progress->final();
+	Slim::Schema->forceCommit;
 
 	main::INFOLOG && $log->is_info && $log->info("Sort names set for $count artists");
 } }
