@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.4] - 2026-12-19
+
+- Sort names: many musicians have neither a real name nor groups on Discogs (eg. classical soloists), so they were taken for groups and left unsorted. Now an artist is sorted as a person unless Discogs lists members or the name looks like a group ("Trio", "Quartet", "Orchestra", "Ensemble"…). Discogs data is read again once (new cache).
+- Matching artists on Discogs ignores case and accents ("Bjorn Meyer" = "Björn Meyer").
+- The Discogs import no longer replaces a sort name an artist already has (eg. from the ARTISTSORT tag of your files).
+
 ## [1.10.3] - 2026-12-19
 
 - Artists of other services: also artists that appear in your files, as long as they have no sort name yet (e.g. "Art Blakey" on TIDAL, while your files only have him as composer or as "Art Blakey Quartet"). A sort tag in your files always wins.

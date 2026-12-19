@@ -20,6 +20,8 @@ use URI::Escape qw(uri_escape_utf8);
 
 use Slim::Utils::Cache;
 use Slim::Utils::Log;
+use Slim::Utils::Text;
+use Slim::Utils::Unicode;
 use Slim::Utils::Prefs;
 
 use constant URI_PREFIX    => 'discogs://';
@@ -346,20 +348,22 @@ sub clearCache {
 }
 
 # Is this artist a person (as opposed to a group)? Needed to build "Lastname, Firstname" sort names.
+# what Discogs knows about an artist: is it a group, does it have a real name, is it member of groups?
 sub getArtistInfo { if (main::SCANNER) {
 	my ($class, $id) = @_;
 
-	my $cacheKey = 'artist_' . $id;
+	my $cacheKey = 'artist2_' . $id;
 	my $cached = $class->cache->get($cacheKey);
 	return $cached if $cached;
 
 	my $artist = $class->_syncGet("/artists/$id");
 
-	my $info = { person => 0 };
+	my $info = {};
 	if ($artist) {
-		my $isGroup = $artist->{members} && ref $artist->{members} eq 'ARRAY' && @{ $artist->{members} };
-		my $isMember = $artist->{groups} && ref $artist->{groups} eq 'ARRAY' && @{ $artist->{groups} };
-		$info->{person} = (!$isGroup && ($artist->{realname} || $isMember)) ? 1 : 0;
+		$info->{group}    = ($artist->{members} && ref $artist->{members} eq 'ARRAY' && @{ $artist->{members} }) ? 1 : 0;
+		$info->{member}   = ($artist->{groups}  && ref $artist->{groups}  eq 'ARRAY' && @{ $artist->{groups} })  ? 1 : 0;
+		$info->{realname} = $artist->{realname} ? 1 : 0;
+		$info->{loaded}   = 1;
 	}
 
 	# don't hammer the API for artists which failed to load
@@ -381,14 +385,27 @@ sub artistSortName {
 	require Plugins::DiscogsCollection::ArtistSort;
 	my $override = Plugins::DiscogsCollection::ArtistSort->override($name);
 
-	return $sortNameCache{$key} = $override || $class->_personSortName($name, $id);
+	return $sortNameCache{$key} = $override if $override;
+
+	# the artist already has a sort name (eg. from the ARTISTSORT tag of your files): keep it
+	my $existing = eval {
+		Slim::Schema->dbh->selectrow_array('SELECT namesort FROM contributors WHERE name = ? LIMIT 1', undef, $name)
+	};
+	if ($existing && $existing ne Slim::Utils::Text::ignoreCaseArticles($name)) {
+		return $sortNameCache{$key} = $existing;
+	}
+
+	return $sortNameCache{$key} = $class->_personSortName($name, $id);
 }
 
-# could this be "First Last"? Groups ("Simon & Garfunkel", "The Who") can't
+# could this be "First Last"? Groups ("Simon & Garfunkel", "The Who", "Bill Evans Trio") can't
 sub _maybePerson {
 	my ($name) = @_;
 	my @words = split /\s+/, $name;
-	return @words > 1 && $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i && $name !~ /^various/i;
+	return @words > 1
+		&& $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i
+		&& $name !~ /^various/i
+		&& $name !~ /\b(?:band|trio|quartet|quintet|sextet|septet|octet|orchestra|orchestre|orchester|orquesta|ensemble|choir|chorus|chor|coro|consort|players|singers|brothers|sisters|group|project|experience|collective|quartett|quintett|philharmoni\w*|symphon\w*|sinfonia|camerata|academy|akademie|soloists|solisti|string|strings|big|jazz|all[- ]stars)\b/i;
 }
 
 sub _personSortName { if (main::SCANNER) {
@@ -396,8 +413,10 @@ sub _personSortName { if (main::SCANNER) {
 
 	return $name unless _maybePerson($name);
 
+	# people: Discogs knows their real name or the groups they're in, and they have no members.
+	# Many musicians have neither on Discogs (eg. classical soloists): unless it's a group, the name decides.
 	my $info = $class->getArtistInfo($id) || {};
-	return $name unless $info->{person};
+	return $name if !$info->{loaded} || $info->{group};
 
 	my @words = split /\s+/, $name;
 	my $last = pop @words;
@@ -410,6 +429,10 @@ sub _personSortName { if (main::SCANNER) {
 	return "$last, " . join(' ', @words);
 } }
 
+sub _nameKey {
+	return Slim::Utils::Text::ignoreCaseArticles(Slim::Utils::Unicode::utf8decode($_[0] || ''), 1);
+}
+
 # sort name for an artist known only by name (eg. from TIDAL): find it on Discogs first.
 # Returns undef when Discogs doesn't know the artist.
 sub sortNameByName { if (main::SCANNER) {
@@ -418,7 +441,7 @@ sub sortNameByName { if (main::SCANNER) {
 	return unless $name;
 	return $name unless _maybePerson($name);
 
-	my $cacheKey = 'artistsearch_' . lc($name);
+	my $cacheKey = 'artistsearch2_' . _nameKey($name);
 	my $id = $class->cache->get($cacheKey);
 
 	if (!defined $id) {
@@ -427,11 +450,13 @@ sub sortNameByName { if (main::SCANNER) {
 		# don't cache failures (eg. network): try again next time
 		return unless $result && ref $result->{results} eq 'ARRAY';
 
-		# exact name only - Discogs adds a number to tell artists of the same name apart: "John Smith (3)"
+		# exact name only (case and accents don't matter) - Discogs adds a number to tell artists
+		# of the same name apart: "John Smith (3)"
+		my $wanted = _nameKey($name);
 		my ($match) = grep {
 			my $title = $_->{title} || '';
 			$title =~ s/\s+\(\d+\)$//;
-			lc($title) eq lc($name);
+			_nameKey($title) eq $wanted;
 		} @{ $result->{results} };
 
 		$id = $match ? $match->{id} : 0;
