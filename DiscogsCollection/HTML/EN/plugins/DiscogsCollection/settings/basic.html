@@ -49,6 +49,13 @@
 	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT" desc="PLUGIN_DISCOGS_SORT_DESC" %]
 		<input type="checkbox" name="pref_sortArtists" id="sortArtists" value="1" [% IF prefs.pref_sortArtists %]checked[% END %] />
 		<label for="sortArtists">[% "PLUGIN_DISCOGS_SORT_LABEL" | string %]</label>
+		<br/>
+		<input type="checkbox" name="pref_sortOtherArtists" id="sortOtherArtists" value="1" [% IF prefs.pref_sortOtherArtists %]checked[% END %] />
+		<label for="sortOtherArtists">[% "PLUGIN_DISCOGS_SORT_OTHER_LABEL" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT_OVERRIDES" desc="PLUGIN_DISCOGS_SORT_OVERRIDES_DESC" %]
+		<textarea name="pref_artistSortOverrides" id="artistSortOverrides" rows="5" cols="50" placeholder="Prince = Prince&#10;Ludwig van Beethoven = Beethoven, Ludwig van">[% prefs.pref_artistSortOverrides | html %]</textarea>
 	[% END %]
 
 	[% WRAPPER setting title="PLUGIN_DISCOGS_YEAR" desc="PLUGIN_DISCOGS_YEAR_DESC" %]

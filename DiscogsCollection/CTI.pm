@@ -273,6 +273,12 @@ use strict;
 sub startScan {
 	my $class = shift;
 	Plugins::DiscogsCollection::CTI->sync();
+
+	# sort names for the artists of other services (TIDAL...)
+	require Plugins::DiscogsCollection::ArtistSort;
+	eval { Plugins::DiscogsCollection::ArtistSort->run() };
+	Slim::Utils::Log::logger('plugin.discogs')->error("Sorting the artists failed: $@") if $@;
+
 	Slim::Music::Import->endImporter($class);
 }
 

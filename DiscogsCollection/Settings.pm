@@ -25,7 +25,7 @@ sub page {
 }
 
 sub prefs {
-	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions));
+	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions sortOtherArtists artistSortOverrides));
 }
 
 sub handler {
@@ -42,6 +42,7 @@ sub handler {
 	if ($params->{saveSettings}) {
 		$params->{pref_fetchTracklists} ||= 0;
 		$params->{pref_sortArtists}     ||= 0;
+		$params->{pref_sortOtherArtists} ||= 0;
 		$params->{pref_separateComposers} ||= 0;
 		$params->{pref_infoLinks}       ||= 0;
 		$params->{pref_originalYear}    ||= 0;
@@ -73,7 +74,7 @@ sub handler {
 			}
 		}
 
-		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix)) {
+		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists sortOtherArtists artistSortOverrides separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix)) {
 			my $old = $prefs->get($pref);
 			my $new = $params->{"pref_$pref"};
 			$old = '' unless defined $old;

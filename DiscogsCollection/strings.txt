@@ -124,6 +124,22 @@ PLUGIN_DISCOGS_SORT_LABEL
 	EN	Sort people by last name (e.g. "Davis, Miles")
 	IT	Ordina le persone per cognome (es. "Davis, Miles")
 
+PLUGIN_DISCOGS_SORT_OTHER_LABEL
+	EN	Also the artists of other services (TIDAL…) that aren't in your files nor in your Discogs collection: they're looked up on Discogs after each scan
+	IT	Anche gli artisti degli altri servizi (TIDAL…) che non sono nei tuoi file né nella collezione Discogs: vengono cercati su Discogs dopo ogni scansione
+
+PLUGIN_DISCOGS_SORT_OVERRIDES
+	EN	Sort name exceptions
+	IT	Eccezioni di ordinamento
+
+PLUGIN_DISCOGS_SORT_OVERRIDES_DESC
+	EN	One artist per line, as "Name = Sort name", for the artists Discogs gets wrong. Applies to the artists of your Discogs collection and, with the option above, to those of the other services. The artists of your files keep the sort names of their tags (ARTISTSORT, ALBUMARTISTSORT).
+	IT	Un artista per riga, nella forma "Nome = Nome per l'ordinamento", per gli artisti che Discogs classifica male. Vale per gli artisti della collezione Discogs e, con l'opzione sopra, per quelli degli altri servizi. Gli artisti dei tuoi file mantengono l'ordinamento dei loro tag (ARTISTSORT, ALBUMARTISTSORT).
+
+PLUGIN_DISCOGS_ARTISTS_PROGRESS
+	EN	Sorting the artists of other services
+	IT	Ordinamento degli artisti degli altri servizi
+
 PLUGIN_DISCOGS_YEAR
 	EN	Year
 	IT	Anno
