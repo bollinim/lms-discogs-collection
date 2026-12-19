@@ -15,6 +15,7 @@ use strict;
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Text;
+use Slim::Utils::Unicode;
 
 use Plugins::DiscogsCollection::API;
 
@@ -25,12 +26,51 @@ my $prefs = preferences('plugin.discogs');
 sub overrides {
 	my %overrides;
 
-	foreach my $line (split /\r?\n/, $prefs->get('artistSortOverrides') || '') {
+	my $text = Slim::Utils::Unicode::utf8decode($prefs->get('artistSortOverrides') || '');
+
+	foreach my $line (split /\r?\n/, $text) {
 		my ($name, $sort) = $line =~ /^\s*(.+?)\s*=\s*(.+?)\s*$/ or next;
-		$overrides{lc $name} = $sort;
+		$overrides{_key($name)} = $sort;
 	}
 
 	return \%overrides;
+}
+
+# case and accent insensitive: "Andre Previn" = "André Previn"
+sub _key {
+	return Slim::Utils::Text::ignoreCaseArticles(Slim::Utils::Unicode::utf8decode($_[0] || ''), 1);
+}
+
+sub override {
+	my ($class, $name, $overrides) = @_;
+	$overrides ||= $class->overrides;
+	return $overrides->{_key($name)};
+}
+
+# your exceptions apply to every artist: files, Discogs, other services
+sub _applyOverrides {
+	my ($overrides) = @_;
+
+	return 0 unless keys %$overrides;
+
+	my $dbh = Slim::Schema->dbh;
+	my $artists = $dbh->selectall_arrayref('SELECT id, name, namesort FROM contributors') || [];
+	my $update = $dbh->prepare_cached('UPDATE contributors SET namesort = ? WHERE id = ?');
+	my $count = 0;
+
+	foreach (@$artists) {
+		my ($id, $name, $namesort) = @$_;
+		my $sort = $overrides->{_key($name)} || next;
+
+		$sort = Slim::Utils::Text::ignoreCaseArticles($sort);
+		next if $sort eq ($namesort || '');
+
+		$update->execute($sort, $id);
+		$count++;
+	}
+
+	Slim::Schema->forceCommit;
+	return $count;
 }
 
 # artists with tracks from online services only (not local files, not Discogs)
@@ -56,6 +96,12 @@ sub _candidates {
 sub run { if (main::SCANNER) {
 	my $class = shift;
 
+	my $overrides = overrides();
+
+	my $overridden = eval { _applyOverrides($overrides) };
+	$log->error("Could not apply the sort name exceptions: $@") if $@;
+	main::INFOLOG && $log->is_info && $overridden && $log->info("Sort name exceptions applied to $overridden artists");
+
 	return unless $prefs->get('sortOtherArtists') && Plugins::DiscogsCollection::API->hasCredentials;
 
 	my $artists = eval { _candidates() };
@@ -64,13 +110,10 @@ sub run { if (main::SCANNER) {
 		return;
 	}
 
-	my $overrides = overrides();
-
 	# only artists still sorted by their name: leave alone what's been set already (by us or by you)
 	my @todo = grep {
 		my ($id, $name, $namesort) = @$_;
-		$overrides->{lc $name}
-			|| ($namesort || '') eq Slim::Utils::Text::ignoreCaseArticles($name);
+		!$overrides->{_key($name)} && ($namesort || '') eq Slim::Utils::Text::ignoreCaseArticles($name);
 	} @$artists;
 
 	return unless @todo;
@@ -102,7 +145,7 @@ sub run { if (main::SCANNER) {
 			$lastCommit = time();
 		}
 
-		my $sort = $overrides->{lc $name} || Plugins::DiscogsCollection::API->sortNameByName($name);
+		my $sort = Plugins::DiscogsCollection::API->sortNameByName($name);
 		next unless $sort;
 
 		$sort = Slim::Utils::Text::ignoreCaseArticles($sort);

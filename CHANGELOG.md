@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.10.2] - 2026-12-19
+
+- Sort name exceptions now apply to every artist - also those of your music files, and also with *Also the artists of other services* off. They're applied after each scan, so they survive full rescans. Names are matched ignoring case and accents ("andre previn" = "André Previn").
+
 ## [1.10.1] - 2026-12-19
 
 - Sorting the artists of other services: the progress is now shown while the artists are looked up on Discogs, and the scanner no longer keeps the database locked meanwhile (it commits every few seconds and writes the sort names at the end).

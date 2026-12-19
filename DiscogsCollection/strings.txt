@@ -133,8 +133,8 @@ PLUGIN_DISCOGS_SORT_OVERRIDES
 	IT	Eccezioni di ordinamento
 
 PLUGIN_DISCOGS_SORT_OVERRIDES_DESC
-	EN	One artist per line, as "Name = Sort name", for the artists Discogs gets wrong. Applies to the artists of your Discogs collection and, with the option above, to those of the other services. The artists of your files keep the sort names of their tags (ARTISTSORT, ALBUMARTISTSORT).
-	IT	Un artista per riga, nella forma "Nome = Nome per l'ordinamento", per gli artisti che Discogs classifica male. Vale per gli artisti della collezione Discogs e, con l'opzione sopra, per quelli degli altri servizi. Gli artisti dei tuoi file mantengono l'ordinamento dei loro tag (ARTISTSORT, ALBUMARTISTSORT).
+	EN	One artist per line, as "Name = Sort name" (e.g. "Arlo Guthrie = Guthrie, Arlo"). Applies to every artist - your files, your Discogs collection and the other services - after each scan, and takes precedence over the tags and over Discogs. Case and accents don't matter in the name.
+	IT	Un artista per riga, nella forma "Nome = Nome per l'ordinamento" (per esempio "Arlo Guthrie = Guthrie, Arlo"). Vale per tutti gli artisti, dei tuoi file, della collezione Discogs e degli altri servizi, viene applicata dopo ogni scansione e ha la precedenza sui tag e su Discogs. Maiuscole e accenti nel nome non contano.
 
 PLUGIN_DISCOGS_ARTISTS_PROGRESS
 	EN	Sorting the artists of other services

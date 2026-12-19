@@ -379,7 +379,7 @@ sub artistSortName {
 	return $sortNameCache{$key} if exists $sortNameCache{$key};
 
 	require Plugins::DiscogsCollection::ArtistSort;
-	my $override = Plugins::DiscogsCollection::ArtistSort->overrides->{lc $name};
+	my $override = Plugins::DiscogsCollection::ArtistSort->override($name);
 
 	return $sortNameCache{$key} = $override || $class->_personSortName($name, $id);
 }
