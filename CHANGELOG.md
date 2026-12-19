@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.10.3] - 2026-12-19
+
+- Artists of other services: also artists that appear in your files, as long as they have no sort name yet (e.g. "Art Blakey" on TIDAL, while your files only have him as composer or as "Art Blakey Quartet"). A sort tag in your files always wins.
+
 ## [1.10.2] - 2026-12-19
 
 - Sort name exceptions now apply to every artist - also those of your music files, and also with *Also the artists of other services* off. They're applied after each scan, so they survive full rescans. Names are matched ignoring case and accents ("andre previn" = "André Previn").

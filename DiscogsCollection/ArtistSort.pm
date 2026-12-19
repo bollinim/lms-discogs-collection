@@ -73,7 +73,9 @@ sub _applyOverrides {
 	return $count;
 }
 
-# artists with tracks from online services only (not local files, not Discogs)
+# artists with tracks from online services (TIDAL...). They may also be in your files, in other
+# roles or without sort tags (eg. "Art Blakey" on TIDAL, "Art Blakey Quartet" in your files):
+# only those still sorted by name are processed, so a sort tag of your files always wins.
 sub _candidates {
 	my $dbh = Slim::Schema->dbh;
 
@@ -84,11 +86,6 @@ sub _candidates {
 			SELECT 1 FROM contributor_track JOIN tracks ON tracks.id = contributor_track.track
 			WHERE contributor_track.contributor = contributors.id
 			AND tracks.remote = 1 AND tracks.url NOT LIKE 'discogs://%'
-		)
-		AND NOT EXISTS (
-			SELECT 1 FROM contributor_track JOIN tracks ON tracks.id = contributor_track.track
-			WHERE contributor_track.contributor = contributors.id
-			AND (tracks.remote = 0 OR tracks.url LIKE 'discogs://%')
 		)
 	}) || [];
 }

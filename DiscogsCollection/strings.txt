@@ -125,8 +125,8 @@ PLUGIN_DISCOGS_SORT_LABEL
 	IT	Ordina le persone per cognome (es. "Davis, Miles")
 
 PLUGIN_DISCOGS_SORT_OTHER_LABEL
-	EN	Also the artists of other services (TIDAL…) that aren't in your files nor in your Discogs collection: they're looked up on Discogs after each scan
-	IT	Anche gli artisti degli altri servizi (TIDAL…) che non sono nei tuoi file né nella collezione Discogs: vengono cercati su Discogs dopo ogni scansione
+	EN	Also the artists of other services (TIDAL…) without a sort name: they're looked up on Discogs after each scan (sort tags in your files always win)
+	IT	Anche gli artisti degli altri servizi (TIDAL…) senza ordinamento: vengono cercati su Discogs dopo ogni scansione (i tag di ordinamento dei tuoi file hanno sempre la precedenza)
 
 PLUGIN_DISCOGS_SORT_OVERRIDES
 	EN	Sort name exceptions
