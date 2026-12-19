@@ -14,6 +14,7 @@ use strict;
 
 use Scalar::Util qw(blessed);
 
+use Slim::Control::XMLBrowser;
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 use Slim::Utils::Unicode;
@@ -38,6 +39,10 @@ sub init {
 		after => 'year',
 		func  => \&albumLinks,
 	) );
+
+	# the tracks of an album, whatever virtual library the client uses
+	Slim::Control::Request::addDispatch(['discogscollection', 'items', '_index', '_quantity'], [0, 1, 1, \&cliAlbumTracks]);
+	Slim::Control::Request::addDispatch(['discogscollection', 'playlist', '_method'], [1, 1, 1, \&cliAlbumTracks]);
 }
 
 sub _item {
@@ -137,16 +142,57 @@ sub _canOpenAlbum {
 	} ? 1 : 0;
 }
 
-# The tracks of an album, ready to play, whatever virtual library the client uses
+# The tracks of an album, ready to play, whatever virtual library the client uses.
+# Our own command: clients add the virtual library to the standard browse commands.
 sub _albumTracksItem {
 	my ($albumId, $label, $title) = @_;
+
+	my %actions = (
+		allAvailableActionsDefined => 1,
+		items  => { command => ['discogscollection', 'items'], fixedParams => { album_id => $albumId } },
+		play   => { command => ['discogscollection', 'playlist', 'play'],   fixedParams => { album_id => $albumId } },
+		add    => { command => ['discogscollection', 'playlist', 'add'],    fixedParams => { album_id => $albumId } },
+		insert => { command => ['discogscollection', 'playlist', 'insert'], fixedParams => { album_id => $albumId } },
+	);
+	$actions{playall} = $actions{play};
+	$actions{addall}  = $actions{add};
+
+	return {
+		type        => 'playlist',
+		url         => 'blabla',
+		name        => "$label: $title",
+		itemActions => \%actions,
+	};
+}
+
+sub cliAlbumTracks {
+	my $request = shift;
+
+	my $albumId = $request->getParam('album_id');
+
+	# playing a track: the request only has the browse session's item_id - use the cached list
+	if (!$albumId) {
+		my $sid = Slim::Control::XMLBrowser::getSID($request->getParam('item_id') || '');
+		my $cached = $sid && Slim::Utils::Cache->new->get("xmlbrowser_$sid");
+
+		if ($cached) {
+			Slim::Control::XMLBrowser::cliQuery('discogscollection', $cached, $request);
+			return;
+		}
+	}
+
+	my $album = $albumId && $albumId =~ /^\d+$/ ? Slim::Schema->find('Album', $albumId) : undef;
+
+	if (!$album) {
+		$request->setStatusBadParams();
+		return;
+	}
 
 	my @tracks = eval {
 		Slim::Schema->search('Track', { album => $albumId }, { order_by => 'me.disc, me.tracknum, me.titlesort' })->all
 	};
 
-	my $album = Slim::Schema->find('Album', $albumId);
-	my $image = $album && $album->artwork ? 'music/' . $album->artwork . '/cover' : undef;
+	my $image = $album->artwork ? 'music/' . $album->artwork . '/cover' : undef;
 
 	my @items = map {
 		{
@@ -158,12 +204,11 @@ sub _albumTracksItem {
 		}
 	} grep { $_->url } @tracks;
 
-	return {
-		type  => 'playlist',
-		name  => "$label: $title",
-		($image ? (image => $image) : ()),
+	Slim::Control::XMLBrowser::cliQuery('discogscollection', {
+		type  => 'opml',
+		title => $album->title,
 		items => \@items,
-	};
+	}, $request);
 }
 
 sub _albumItem {

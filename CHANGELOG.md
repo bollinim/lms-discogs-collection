@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.9.3] - 2026-12-18
+
+- Album versions with virtual libraries: the entries were inactive in Material (1.9.2). They now use their own command (`discogscollection items`), which opens the list of tracks and plays them whatever virtual library is in use.
+
 ## [1.9.2] - 2026-12-18
 
 - Album versions with virtual libraries: Material doesn't tell the server which virtual library it uses for the album info, so 1.9.1 couldn't detect it. When virtual libraries exist, the other versions now always open as a list of their tracks, ready to play, whatever library is in use. Without virtual libraries they open in the usual album view.
