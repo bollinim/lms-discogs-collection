@@ -1,0 +1,112 @@
+package Plugins::DiscogsCollection::ArtistSort;
+
+# Sort names for the artists of other services (eg. TIDAL): "Ry Cooder" -> "Cooder, Ry".
+#
+# Lyrion shares the artists between local files, Discogs and the online services. An artist
+# known only from an online service has no sort name, so it's listed by first name.
+# After each scan we look those artists up on Discogs (person or group?) and set their sort name.
+# Runs in the scanner, as part of our post-scan importer.
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License, version 2.
+
+use strict;
+
+use Slim::Utils::Log;
+use Slim::Utils::Prefs;
+use Slim::Utils::Text;
+
+use Plugins::DiscogsCollection::API;
+
+my $log   = logger('plugin.discogs');
+my $prefs = preferences('plugin.discogs');
+
+# "Name = Sort name", one per line
+sub overrides {
+	my %overrides;
+
+	foreach my $line (split /\r?\n/, $prefs->get('artistSortOverrides') || '') {
+		my ($name, $sort) = $line =~ /^\s*(.+?)\s*=\s*(.+?)\s*$/ or next;
+		$overrides{lc $name} = $sort;
+	}
+
+	return \%overrides;
+}
+
+# artists with tracks from online services only (not local files, not Discogs)
+sub _candidates {
+	my $dbh = Slim::Schema->dbh;
+
+	return $dbh->selectall_arrayref(q{
+		SELECT contributors.id, contributors.name, contributors.namesort
+		FROM contributors
+		WHERE EXISTS (
+			SELECT 1 FROM contributor_track JOIN tracks ON tracks.id = contributor_track.track
+			WHERE contributor_track.contributor = contributors.id
+			AND tracks.remote = 1 AND tracks.url NOT LIKE 'discogs://%'
+		)
+		AND NOT EXISTS (
+			SELECT 1 FROM contributor_track JOIN tracks ON tracks.id = contributor_track.track
+			WHERE contributor_track.contributor = contributors.id
+			AND (tracks.remote = 0 OR tracks.url LIKE 'discogs://%')
+		)
+	}) || [];
+}
+
+sub run { if (main::SCANNER) {
+	my $class = shift;
+
+	return unless $prefs->get('sortOtherArtists') && Plugins::DiscogsCollection::API->hasCredentials;
+
+	my $artists = eval { _candidates() };
+	if ($@) {
+		$log->error("Could not read the artists: $@");
+		return;
+	}
+
+	my $overrides = overrides();
+
+	# only artists still sorted by their name: leave alone what's been set already (by us or by you)
+	my @todo = grep {
+		my ($id, $name, $namesort) = @$_;
+		$overrides->{lc $name}
+			|| ($namesort || '') eq Slim::Utils::Text::ignoreCaseArticles($name);
+	} @$artists;
+
+	return unless @todo;
+
+	main::INFOLOG && $log->is_info && $log->info('Sorting ' . scalar(@todo) . ' artists of other services');
+
+	my $progress = Slim::Utils::Progress->new({
+		type  => 'importer',
+		name  => 'plugin_discogs_artists',
+		total => scalar @todo,
+		every => 1,
+	});
+
+	my $dbh = Slim::Schema->dbh;
+	my $update = $dbh->prepare_cached('UPDATE contributors SET namesort = ? WHERE id = ?');
+	my $count = 0;
+
+	foreach my $artist (@todo) {
+		my ($id, $name, $namesort) = @$artist;
+
+		$progress->update($name);
+
+		my $sort = $overrides->{lc $name} || Plugins::DiscogsCollection::API->sortNameByName($name);
+		next unless $sort;
+
+		$sort = Slim::Utils::Text::ignoreCaseArticles($sort);
+		next if $sort eq ($namesort || '');
+
+		$update->execute($sort, $id);
+		$count++;
+	}
+
+	Slim::Schema->forceCommit;
+	$progress->final();
+
+	main::INFOLOG && $log->is_info && $log->info("Sort names set for $count artists");
+} }
+
+1;

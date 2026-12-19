@@ -28,7 +28,7 @@ use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated request
 use constant RELEASE_TTL   => '180 days';
 use constant NOT_FOUND_TTL => '30 days';
 use constant DATA_VERSION  => 5;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.9 +https://github.com/bollinim/lms-discogs-collection';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.10 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -46,6 +46,8 @@ $prefs->init({
 	useStyles       => 0,     # old setting, replaced by genreMode
 	genreMode       => '',    # genres | styles | both
 	sortArtists     => 1,
+	sortOtherArtists => 0,    # sort names for the artists of other services (TIDAL...)
+	artistSortOverrides => '',
 	separateComposers => 1,   # classical: composers are not album artists
 	infoLinks       => 1,     # clickable links in track/album info
 	originalYear    => 1,     # use the year of the first release (master) as YEAR
@@ -376,26 +378,70 @@ sub artistSortName {
 	my $key = "$id|$name";
 	return $sortNameCache{$key} if exists $sortNameCache{$key};
 
-	my $sort = $name;
+	require Plugins::DiscogsCollection::ArtistSort;
+	my $override = Plugins::DiscogsCollection::ArtistSort->overrides->{lc $name};
+
+	return $sortNameCache{$key} = $override || $class->_personSortName($name, $id);
+}
+
+# could this be "First Last"? Groups ("Simon & Garfunkel", "The Who") can't
+sub _maybePerson {
+	my ($name) = @_;
 	my @words = split /\s+/, $name;
+	return @words > 1 && $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i && $name !~ /^various/i;
+}
 
-	if ( @words > 1 && $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i && $name !~ /^various/i ) {
-		my $info = $class->getArtistInfo($id) || {};
+sub _personSortName { if (main::SCANNER) {
+	my ($class, $name, $id) = @_;
 
-		if ($info->{person}) {
-			my $last = pop @words;
+	return $name unless _maybePerson($name);
 
-			# Sammy Davis Jr. -> "Davis Jr., Sammy"
-			if (@words > 1 && $last =~ /^(?:Jr\.?|Sr\.?|II|III|IV)$/i) {
-				$last = pop(@words) . " $last";
-			}
+	my $info = $class->getArtistInfo($id) || {};
+	return $name unless $info->{person};
 
-			$sort = "$last, " . join(' ', @words);
-		}
+	my @words = split /\s+/, $name;
+	my $last = pop @words;
+
+	# Sammy Davis Jr. -> "Davis Jr., Sammy"
+	if (@words > 1 && $last =~ /^(?:Jr\.?|Sr\.?|II|III|IV)$/i) {
+		$last = pop(@words) . " $last";
 	}
 
-	return $sortNameCache{$key} = $sort;
-}
+	return "$last, " . join(' ', @words);
+} }
+
+# sort name for an artist known only by name (eg. from TIDAL): find it on Discogs first.
+# Returns undef when Discogs doesn't know the artist.
+sub sortNameByName { if (main::SCANNER) {
+	my ($class, $name) = @_;
+
+	return unless $name;
+	return $name unless _maybePerson($name);
+
+	my $cacheKey = 'artistsearch_' . lc($name);
+	my $id = $class->cache->get($cacheKey);
+
+	if (!defined $id) {
+		my $result = $class->_syncGet('/database/search', { type => 'artist', q => $name, per_page => 10 });
+
+		# don't cache failures (eg. network): try again next time
+		return unless $result && ref $result->{results} eq 'ARRAY';
+
+		# exact name only - Discogs adds a number to tell artists of the same name apart: "John Smith (3)"
+		my ($match) = grep {
+			my $title = $_->{title} || '';
+			$title =~ s/\s+\(\d+\)$//;
+			lc($title) eq lc($name);
+		} @{ $result->{results} };
+
+		$id = $match ? $match->{id} : 0;
+		$class->cache->set($cacheKey, $id, RELEASE_TTL);
+	}
+
+	return unless $id;
+
+	return $class->_personSortName($name, $id);
+} }
 
 sub _primaryImage {
 	my ($images) = @_;

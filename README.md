@@ -19,6 +19,7 @@ The imported albums are **not playable**, because they are physical media. If yo
 - **Composer**, **conductor** and **orchestra** credits (`COMPOSER`, `CONDUCTOR`, `BAND`), also when Discogs limits a credit to some tracks (e.g. `C1 to D1a`).
 - **Classical music**: the composer is not used as album artist, the performers are.
 - **Sort names** (`ARTISTSORT`, `ALBUMARTISTSORT`, `CONDUCTORSORT`): people are sorted by last name ("Davis, Miles", "Beethoven, Ludwig van"), groups are left alone ("Pink Floyd").
+- Optionally, **sort names for the artists of other services** (TIDAL…) that are neither in your files nor in your Discogs collection: they're looked up on Discogs after each scan. Plus a list of exceptions for the artists Discogs gets wrong.
 - Discogs name disambiguation suffixes are removed ("Prince (2)" → "Prince").
 - **Your collection data** (rating, folder, media and sleeve condition, notes, any custom field) as custom tags, e.g. for a "Mint records" or "5 stars" virtual library.
 - **Custom Tag Importer** integration: the Discogs albums get the custom tags you use for your files (`STYLE`, `WWW`, `LABEL`, `CATALOGNUMBER`, `COUNTRY`, `PRODUCER`…), with the tag names of the Discogs script for Mp3tag.
@@ -103,6 +104,8 @@ In Lyrion: **Settings → Plugins → Discogs Collection** (or the plugin's sett
 | **Personal access token** | The token created above. Required. |
 | **Discogs username** | Optional. Empty = the owner of the token. Enter another user's name to import their *public* collection. |
 | **Collection folder** | `0` = all folders. To import a single folder, enter its numeric ID (the number in the folder's URL on discogs.com). |
+| **Other services' artists** | Sort names ("Cooder, Ry") also for the artists of other services (TIDAL…) that are neither in your files nor in your Discogs collection. After each scan they're looked up on Discogs by name (exact match only); people get "Last, First", groups and unknown artists are left alone. Results are cached for 6 months, so only new artists are looked up. Artists that already have a sort name are never touched. |
+| **Sort name exceptions** | One per line, `Name = Sort name` (e.g. `Prince = Prince`), for the artists Discogs gets wrong. Applies to your Discogs artists and, with the option above, to those of the other services - not to the artists of your files, which keep their tags. |
 | **Wantlist** | Also import the records of your wantlist (records you already own are skipped). Their album title gets a suffix (default `[Wantlist]`) and the custom tag `DISCOGS_WANTLIST` is `Yes` for them, `No` for your collection. See [Wantlist](#wantlist). |
 | **Tracklists** | Import the full tracklist of each release. If disabled, each album gets a single placeholder track, which makes the import much faster. |
 | **Track position** | Optionally keep the Discogs position in the track title (e.g. `B2. Title`). |
