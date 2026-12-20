@@ -136,6 +136,66 @@ PLUGIN_DISCOGS_SORT_OVERRIDES_DESC
 	EN	One artist per line, as "Name = Sort name" (e.g. "Arlo Guthrie = Guthrie, Arlo"). Applies to every artist - your files, your Discogs collection and the other services - after each scan, and takes precedence over the tags and over Discogs. Case and accents don't matter in the name.
 	IT	Un artista per riga, nella forma "Nome = Nome per l'ordinamento" (per esempio "Arlo Guthrie = Guthrie, Arlo"). Vale per tutti gli artisti, dei tuoi file, della collezione Discogs e degli altri servizi, viene applicata dopo ogni scansione e ha la precedenza sui tag e su Discogs. Maiuscole e accenti nel nome non contano.
 
+PLUGIN_DISCOGS_SORT_REPORT
+	EN	Artists left unsorted
+	IT	Artisti non ordinati
+
+PLUGIN_DISCOGS_SORT_REPORT_DESC
+	EN	What the last scan did with the artists of the other services, and why some were left as they are. Add the ones you want sorted to the exceptions.
+	IT	Cosa ha fatto l'ultima scansione con gli artisti degli altri servizi, e perché alcuni sono rimasti come sono. Aggiungi alle eccezioni quelli che vuoi ordinati.
+
+PLUGIN_DISCOGS_SORT_REPORT_SUMMARY
+	EN	Last scan
+	IT	Ultima scansione
+
+PLUGIN_DISCOGS_SORT_REPORT_SORTED
+	EN	newly sorted
+	IT	ordinati in questa scansione
+
+PLUGIN_DISCOGS_SORT_REPORT_NOT_SORTED
+	EN	not sorted
+	IT	non ordinati
+
+PLUGIN_DISCOGS_SORT_REPORT_ARTIST
+	EN	Artist
+	IT	Artista
+
+PLUGIN_DISCOGS_SORT_REPORT_EXCEPTION
+	EN	Exception
+	IT	Eccezione
+
+PLUGIN_DISCOGS_SORT_REPORT_AUTOMATIC
+	EN	Automatic
+	IT	Automatico
+
+PLUGIN_DISCOGS_REASON_NOTFOUND
+	EN	not found on Discogs with this exact name
+	IT	non trovato su Discogs con questo nome esatto
+
+PLUGIN_DISCOGS_REASON_FAILED
+	EN	Discogs didn't answer: retried at the next scan
+	IT	Discogs non ha risposto: riprova alla prossima scansione
+
+PLUGIN_DISCOGS_REASON_GROUP
+	EN	a group on Discogs (it has members)
+	IT	un gruppo su Discogs (ha dei membri)
+
+PLUGIN_DISCOGS_REASON_GROUPNAME
+	EN	looks like a group, or a single name
+	IT	sembra il nome di un gruppo, o è un nome solo
+
+PLUGIN_DISCOGS_REASON_LEADER
+	EN	band led by someone
+	IT	formazione con un leader
+
+PLUGIN_DISCOGS_REASON_PERSON
+	EN	a person on Discogs
+	IT	una persona su Discogs
+
+PLUGIN_DISCOGS_REASON_OTHER
+	EN	other
+	IT	altro
+
 PLUGIN_DISCOGS_ARTISTS_PROGRESS
 	EN	Sorting the artists of other services
 	IT	Ordinamento degli artisti degli altri servizi

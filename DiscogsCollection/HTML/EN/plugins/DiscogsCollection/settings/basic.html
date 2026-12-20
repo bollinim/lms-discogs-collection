@@ -54,6 +54,31 @@
 		<label for="sortOtherArtists">[% "PLUGIN_DISCOGS_SORT_OTHER_LABEL" | string %]</label>
 	[% END %]
 
+	[% IF artistReport %]
+	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT_REPORT" desc="PLUGIN_DISCOGS_SORT_REPORT_DESC" %]
+		<div>[% "PLUGIN_DISCOGS_SORT_REPORT_SUMMARY" | string %] [% artistReportTime %]: [% artistReport.sorted %] [% "PLUGIN_DISCOGS_SORT_REPORT_SORTED" | string %], [% artistReport.notSorted.size %] [% "PLUGIN_DISCOGS_SORT_REPORT_NOT_SORTED" | string %]</div>
+		[% IF artistReport.notSorted.size %]
+		<details style="margin-top: 6px"><summary>[% "PLUGIN_DISCOGS_SORT_REPORT_NOT_SORTED" | string %] ([% artistReport.notSorted.size %])</summary>
+			<table style="margin-top: 4px">
+			[% FOREACH a = artistReport.notSorted %]
+				<tr><td style="padding-right: 12px">[% a.0 | html %]</td><td>[% "PLUGIN_DISCOGS_REASON_" _ a.1 | string %][% IF a.1 == 'LEADER' || a.1 == 'OTHER' %] ([% a.2 | html %])[% END %]</td></tr>
+			[% END %]
+			</table>
+		</details>
+		[% END %]
+		[% IF artistReport.exceptions.size %]
+		<details style="margin-top: 6px"><summary>[% "PLUGIN_DISCOGS_SORT_OVERRIDES" | string %] ([% artistReport.exceptions.size %])</summary>
+			<table style="margin-top: 4px">
+			<tr><th align="left" style="padding-right: 12px">[% "PLUGIN_DISCOGS_SORT_REPORT_ARTIST" | string %]</th><th align="left" style="padding-right: 12px">[% "PLUGIN_DISCOGS_SORT_REPORT_EXCEPTION" | string %]</th><th align="left">[% "PLUGIN_DISCOGS_SORT_REPORT_AUTOMATIC" | string %]</th></tr>
+			[% FOREACH a = artistReport.exceptions %]
+				<tr><td style="padding-right: 12px">[% a.0 | html %]</td><td style="padding-right: 12px">[% a.1 | html %]</td><td>[% IF a.2 && a.3 != 'GROUPNAME' %][% a.2 | html %][% ELSE %][% "PLUGIN_DISCOGS_REASON_" _ a.3 | string %][% END %]</td></tr>
+			[% END %]
+			</table>
+		</details>
+		[% END %]
+	[% END %]
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT_OVERRIDES" desc="PLUGIN_DISCOGS_SORT_OVERRIDES_DESC" %]
 		<textarea name="pref_artistSortOverrides" id="artistSortOverrides" rows="5" cols="50" placeholder="Prince = Prince&#10;Ludwig van Beethoven = Beethoven, Ludwig van">[% prefs.pref_artistSortOverrides | html %]</textarea>
 	[% END %]

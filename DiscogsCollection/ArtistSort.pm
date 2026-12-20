@@ -116,16 +116,21 @@ sub run { if (main::SCANNER) {
 		!$overrides->{_key($name)} && ($namesort || '') eq Slim::Utils::Text::ignoreCaseArticles($name);
 	} @$artists;
 
-	# with the log at Info: what would the automatic sorting have done for your exceptions?
-	if (main::INFOLOG && $log->is_info) {
-		foreach (grep { $overrides->{_key($_->[1])} } @$artists) {
-			my $name = $_->[1];
-			my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
-			$log->info("Exception used: $name = " . $overrides->{_key($name)} . ' (automatic: ' . ($sort || '-') . ', ' . ($reason || '') . ')');
-		}
+	# report for the settings page: what's left unsorted, and why
+	my %report = (time => time(), candidates => scalar @$artists, sorted => 0, notSorted => [], exceptions => []);
+
+	# what would the automatic sorting have done for your exceptions?
+	foreach (grep { $overrides->{_key($_->[1])} } @$artists) {
+		my $name = $_->[1];
+		my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
+		push @{ $report{exceptions} }, [ $name, $overrides->{_key($name)}, $sort || '', _reasonCode($reason) ];
+		main::INFOLOG && $log->is_info && $log->info("Exception used: $name = " . $overrides->{_key($name)} . ' (automatic: ' . ($sort || '-') . ', ' . ($reason || '') . ')');
 	}
 
-	return unless @todo;
+	if (!@todo) {
+		_saveReport(\%report);
+		return;
+	}
 
 	main::INFOLOG && $log->is_info && $log->info('Sorting ' . scalar(@todo) . ' artists of other services');
 
@@ -160,6 +165,7 @@ sub run { if (main::SCANNER) {
 		if (!$sort || $sort eq ($namesort || '')) {
 			$reason ||= 'unknown';
 			$notSorted{$reason =~ /^(not found|Discogs search failed|could not read|group on|looks like|leader)/ ? $1 : $reason}++;
+			push @{ $report{notSorted} }, [ $name, _reasonCode($reason), $reason ];
 			main::INFOLOG && $log->is_info && $log->info("Not sorted: $name - $reason");
 			next;
 		}
@@ -178,6 +184,30 @@ sub run { if (main::SCANNER) {
 
 	main::INFOLOG && $log->is_info && $log->info("Sort names set for $count artists"
 		. (keys %notSorted ? '; not sorted: ' . join(', ', map { "$_ $notSorted{$_}" } sort keys %notSorted) : ''));
+
+	$report{sorted} = $count;
+	_saveReport(\%report);
 } }
+
+sub _reasonCode {
+	my $reason = shift || '';
+	return 'LEADER'    if $reason =~ /^leader/ || $reason =~ /^led by/;
+	return 'NOTFOUND'  if $reason =~ /^not found/;
+	return 'FAILED'    if $reason =~ /^(?:Discogs search failed|could not read)/;
+	return 'GROUP'     if $reason =~ /^group on/;
+	return 'GROUPNAME' if $reason =~ /^looks like/;
+	return 'PERSON'    if $reason =~ /^Discogs artist/;
+	return 'OTHER';
+}
+
+sub _saveReport {
+	my $report = shift;
+
+	$report->{notSorted} = [ sort { lc($a->[0]) cmp lc($b->[0]) } @{ $report->{notSorted} } ];
+	splice(@{ $report->{notSorted} }, 2000) if @{ $report->{notSorted} } > 2000;
+	$report->{exceptions} = [ sort { lc($a->[0]) cmp lc($b->[0]) } @{ $report->{exceptions} } ];
+
+	Plugins::DiscogsCollection::API->cache->set('artistsort_report', $report, '30 days');
+}
 
 1;

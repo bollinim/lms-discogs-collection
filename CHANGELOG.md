@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.2] - 2026-12-20
+
+- Settings page: *Artists left unsorted* lists, after each scan, the artists of other services that were left as they are and why (not found on Discogs, group…), and for your exceptions what the automatic sorting would do. No need to enable the log.
+
 ## [1.11.1] - 2026-12-20
 
 - Artists you follow on TIDAL that are also known to Discogs are sorted too (they were skipped since 1.10.5).
