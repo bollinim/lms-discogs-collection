@@ -366,8 +366,8 @@ sub getArtistInfo { if (main::SCANNER) {
 		$info->{loaded}   = 1;
 	}
 
-	# don't hammer the API for artists which failed to load
-	$class->cache->set($cacheKey, $info, $artist ? '1y' : '30 days');
+	# don't hammer the API for artists which failed to load - but try again tomorrow (eg. rate limit)
+	$class->cache->set($cacheKey, $info, $artist ? '1y' : '1 day');
 	return $info;
 } }
 
@@ -408,15 +408,17 @@ sub _maybePerson {
 		&& $name !~ /\b(?:band|trio|quartet|quintet|sextet|septet|octet|orchestra|orchestre|orchester|orquesta|ensemble|choir|chorus|chor|coro|consort|players|singers|brothers|sisters|group|project|experience|collective|quartett|quintett|philharmoni\w*|symphon\w*|sinfonia|camerata|academy|akademie|soloists|solisti|string|strings|big|jazz|all[- ]stars)\b/i;
 }
 
+# in list context also returns why the name was left alone (for the log)
 sub _personSortName { if (main::SCANNER) {
 	my ($class, $name, $id) = @_;
 
-	return $name unless _maybePerson($name);
+	return ($name, 'looks like a group or a single name') unless _maybePerson($name);
 
 	# people: Discogs knows their real name or the groups they're in, and they have no members.
 	# Many musicians have neither on Discogs (eg. classical soloists): unless it's a group, the name decides.
 	my $info = $class->getArtistInfo($id) || {};
-	return $name if !$info->{loaded} || $info->{group};
+	return ($name, "could not read Discogs artist $id") if !$info->{loaded};
+	return ($name, "group on Discogs (artist $id has members)") if $info->{group};
 
 	my @words = split /\s+/, $name;
 	my $last = pop @words;
@@ -426,7 +428,7 @@ sub _personSortName { if (main::SCANNER) {
 		$last = pop(@words) . " $last";
 	}
 
-	return "$last, " . join(' ', @words);
+	return ("$last, " . join(' ', @words), "Discogs artist $id");
 } }
 
 sub _nameKey {
@@ -434,12 +436,57 @@ sub _nameKey {
 }
 
 # sort name for an artist known only by name (eg. from TIDAL): find it on Discogs first.
-# Returns undef when Discogs doesn't know the artist.
+# Returns undef when Discogs doesn't know the artist; in list context also the reason (for the log).
 sub sortNameByName { if (main::SCANNER) {
 	my ($class, $name) = @_;
 
 	return unless $name;
-	return $name unless _maybePerson($name);
+
+	# a band led by someone: "The Miles Davis Quintet", "Jack DeJohnette's Special Edition" -> sorted by the leader
+	if (my $leader = _leaderOf($name)) {
+		my $id = $class->_searchArtistId($leader);
+		return (undef, "leader \"$leader\": Discogs search failed") unless defined $id;
+		return (undef, "leader \"$leader\" not found on Discogs") unless $id;
+
+		# stricter than for single artists: Discogs must know it's a person
+		my $info = $class->getArtistInfo($id) || {};
+		return (undef, "leader \"$leader\" (Discogs artist $id) not known as a person")
+			unless $info->{loaded} && !$info->{group} && ($info->{realname} || $info->{member});
+
+		my ($sort) = $class->_personSortName($leader, $id);
+		return ($sort, "led by \"$leader\" (Discogs artist $id)");
+	}
+
+	return ($name, 'looks like a group or a single name') unless _maybePerson($name);
+
+	my $id = $class->_searchArtistId($name);
+	return (undef, 'Discogs search failed (' . ($lastStatus || 'no answer') . ')') unless defined $id;
+	return (undef, 'not found on Discogs with this exact name') unless $id;
+
+	return $class->_personSortName($name, $id);
+} }
+
+# "The Miles Davis Quintet" -> "Miles Davis"; "Jack DeJohnette's Special Edition" -> "Jack DeJohnette"
+sub _leaderOf {
+	my ($name) = @_;
+
+	(my $n = $name) =~ s/^the\s+//i;
+
+	my $leader;
+	if ($n =~ /^(.+?)['\x{2019}]s\s+\S/) {
+		$leader = $1;
+	}
+	elsif ($n =~ /^(.+?)\s+(?:trio|quartet|quintet|sextet|septet|octet|nonet|tentet|big band|band|orchestra|ensemble|group|all[- ]stars|special edition|new quartet|new quintet|combo)$/i) {
+		$leader = $1;
+	}
+
+	return unless $leader && _maybePerson($leader);
+	return $leader;
+}
+
+# Discogs id of the artist with exactly this name: 0 if there's none, undef if the search failed
+sub _searchArtistId { if (main::SCANNER) {
+	my ($class, $name) = @_;
 
 	my $cacheKey = 'artistsearch2_' . _nameKey($name);
 	my $id = $class->cache->get($cacheKey);
@@ -448,7 +495,7 @@ sub sortNameByName { if (main::SCANNER) {
 		my $result = $class->_syncGet('/database/search', { type => 'artist', q => $name, per_page => 10 });
 
 		# don't cache failures (eg. network): try again next time
-		return unless $result && ref $result->{results} eq 'ARRAY';
+		return undef unless $result && ref $result->{results} eq 'ARRAY';
 
 		# exact name only (case and accents don't matter) - Discogs adds a number to tell artists
 		# of the same name apart: "John Smith (3)"
@@ -463,9 +510,7 @@ sub sortNameByName { if (main::SCANNER) {
 		$class->cache->set($cacheKey, $id, RELEASE_TTL);
 	}
 
-	return unless $id;
-
-	return $class->_personSortName($name, $id);
+	return $id;
 } }
 
 sub _primaryImage {

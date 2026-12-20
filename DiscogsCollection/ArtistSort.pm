@@ -87,6 +87,8 @@ sub _candidates {
 			WHERE contributor_track.contributor = contributors.id
 			AND tracks.remote = 1 AND tracks.url NOT LIKE 'discogs://%'
 		)
+		-- artists you follow on a service, without albums in the library (eg. TIDAL favourite artists)
+		OR (contributors.extid IS NOT NULL AND contributors.extid != '' AND contributors.extid NOT LIKE 'discogs:%')
 	}) || [];
 }
 
@@ -113,6 +115,15 @@ sub run { if (main::SCANNER) {
 		!$overrides->{_key($name)} && ($namesort || '') eq Slim::Utils::Text::ignoreCaseArticles($name);
 	} @$artists;
 
+	# with the log at Info: what would the automatic sorting have done for your exceptions?
+	if (main::INFOLOG && $log->is_info) {
+		foreach (grep { $overrides->{_key($_->[1])} } @$artists) {
+			my $name = $_->[1];
+			my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
+			$log->info("Exception used: $name = " . $overrides->{_key($name)} . ' (automatic: ' . ($sort || '-') . ', ' . ($reason || '') . ')');
+		}
+	}
+
 	return unless @todo;
 
 	main::INFOLOG && $log->is_info && $log->info('Sorting ' . scalar(@todo) . ' artists of other services');
@@ -129,7 +140,7 @@ sub run { if (main::SCANNER) {
 	Slim::Schema->forceCommit;
 
 	# first ask Discogs (slow: about one artist per second)...
-	my @sorts;
+	my (@sorts, %notSorted);
 	my $lastCommit = time();
 
 	foreach my $artist (@todo) {
@@ -142,11 +153,18 @@ sub run { if (main::SCANNER) {
 			$lastCommit = time();
 		}
 
-		my $sort = Plugins::DiscogsCollection::API->sortNameByName($name);
-		next unless $sort;
+		my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
+		$sort = Slim::Utils::Text::ignoreCaseArticles($sort) if $sort;
 
-		$sort = Slim::Utils::Text::ignoreCaseArticles($sort);
-		push @sorts, [ $sort, $id ] if $sort ne ($namesort || '');
+		if (!$sort || $sort eq ($namesort || '')) {
+			$reason ||= 'unknown';
+			$notSorted{$reason =~ /^(not found|Discogs search failed|could not read|group on|looks like|leader)/ ? $1 : $reason}++;
+			main::INFOLOG && $log->is_info && $log->info("Not sorted: $name - $reason");
+			next;
+		}
+
+		main::DEBUGLOG && $log->is_debug && $log->debug("Sorted: $name -> $sort ($reason)");
+		push @sorts, [ $sort, $id ];
 	}
 
 	# ...then write everything at once
@@ -157,7 +175,8 @@ sub run { if (main::SCANNER) {
 	$progress->final();
 	Slim::Schema->forceCommit;
 
-	main::INFOLOG && $log->is_info && $log->info("Sort names set for $count artists");
+	main::INFOLOG && $log->is_info && $log->info("Sort names set for $count artists"
+		. (keys %notSorted ? '; not sorted: ' . join(', ', map { "$_ $notSorted{$_}" } sort keys %notSorted) : ''));
 } }
 
 1;
