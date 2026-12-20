@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.1] - 2026-12-20
+
+- Artists you follow on TIDAL that are also known to Discogs are sorted too (they were skipped since 1.10.5).
+
 ## [1.11.0] - 2026-12-20
 
 - "Search on TIDAL" in the album and track info of Discogs albums (when the TIDAL plugin is installed): searches TIDAL with the album artists and the title without the suffixes this plugin adds ("[Vinyl]", "[Wantlist]"). TIDAL's own "On TIDAL" searches with the title as it is.
