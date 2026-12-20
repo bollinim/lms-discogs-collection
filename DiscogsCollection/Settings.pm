@@ -8,6 +8,7 @@ use strict;
 
 use base qw(Slim::Web::Settings);
 
+use Slim::Utils::DateTime;
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
 
@@ -111,6 +112,12 @@ sub beforeRender {
 	$params->{genreMode} = Plugins::DiscogsCollection::API::genreMode();
 	$params->{ctiInstalled} = Slim::Utils::PluginManager->isEnabled('Plugins::CustomTagImporter::Plugin') ? 1 : 0;
 	$params->{scanning} = Slim::Music::Import->stillScanning() ? 1 : 0;
+
+	# what the last scan left unsorted (sorting the artists of other services)
+	if (my $report = Plugins::DiscogsCollection::API->cache->get('artistsort_report')) {
+		$params->{artistReport} = $report;
+		$params->{artistReportTime} = Slim::Utils::DateTime::shortDateF($report->{time}) . ' ' . Slim::Utils::DateTime::timeF($report->{time});
+	}
 
 	if (Slim::Utils::PluginManager->isEnabled('Plugins::DiscogsCollection::Plugin')) {
 		require Plugins::DiscogsCollection::Importer;
