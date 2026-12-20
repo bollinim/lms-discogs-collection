@@ -190,6 +190,7 @@ CTI reads tags from files, so it can't see the Discogs albums. This plugin fills
 | `DISCOGS_FOLDER` | The collection folder(s) the record is in |
 | `DISCOGS_DATE_ADDED` | When you added it to the collection, e.g. `2024-05-01` |
 | `DISCOGS_WANTLIST` | `Yes` for records of the wantlist, `No` for your collection |
+| `DISCOGS_OWNED` | On your **digital** albums (files, TIDAL…) that you also own as a record in your collection: the format of your copy (`Vinyl`, `CD`…) |
 | `DISCOGS_<FIELD NAME>` | Any custom field of your collection, named in capitals with `_` for spaces: `DISCOGS_MEDIA_CONDITION`, `DISCOGS_SLEEVE_CONDITION`, `DISCOGS_NOTES`… |
 
 Wantlist records get their rating, date added and notes in `DISCOGS_RATING`, `DISCOGS_DATE_ADDED` and `DISCOGS_NOTES`.
@@ -258,6 +259,7 @@ The imported tracks are easy to select in virtual libraries or custom searches:
 | CDs / cassettes in the collection | content type = `dsc` **and** comment contains `CD` / `Cassette` |
 | Playable music only | content type ≠ `dsc` |
 | My collection, without the wantlist | content type = `dsc` **and** album title doesn't contain `[Wantlist]` |
+| Digital albums I also own on vinyl | with Custom Tag Importer: `DISCOGS_OWNED` = `Vinyl` (needs `DISCOGS_OWNED` in its list of tags) |
 | Wantlist only | album title contains `[Wantlist]` (or, with Custom Tag Importer, `DISCOGS_WANTLIST` = `Yes`) |
 | Everything except the wantlist | album title doesn't contain `[Wantlist]` |
 
