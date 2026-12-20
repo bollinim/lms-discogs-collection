@@ -26,7 +26,7 @@ sub page {
 }
 
 sub prefs {
-	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions sortOtherArtists artistSortOverrides));
+	return ($prefs, qw(username token folderId fetchTracklists genreMode sortArtists separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix ctiStyleTag ctiUrlTag infoLinks digitalVersions sortOtherArtists artistSortOverrides onlineGenres));
 }
 
 sub handler {
@@ -44,6 +44,7 @@ sub handler {
 		$params->{pref_fetchTracklists} ||= 0;
 		$params->{pref_sortArtists}     ||= 0;
 		$params->{pref_sortOtherArtists} ||= 0;
+		$params->{pref_onlineGenres}     ||= 0;
 		$params->{pref_separateComposers} ||= 0;
 		$params->{pref_infoLinks}       ||= 0;
 		$params->{pref_originalYear}    ||= 0;
@@ -75,7 +76,7 @@ sub handler {
 			}
 		}
 
-		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists sortOtherArtists artistSortOverrides separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix)) {
+		foreach my $pref (qw(username token folderId fetchTracklists genreMode sortArtists sortOtherArtists artistSortOverrides onlineGenres separateComposers originalYear positionInTitle titleSuffix importWantlist wantlistSuffix)) {
 			my $old = $prefs->get($pref);
 			my $new = $params->{"pref_$pref"};
 			$old = '' unless defined $old;
@@ -112,6 +113,11 @@ sub beforeRender {
 	$params->{genreMode} = Plugins::DiscogsCollection::API::genreMode();
 	$params->{ctiInstalled} = Slim::Utils::PluginManager->isEnabled('Plugins::CustomTagImporter::Plugin') ? 1 : 0;
 	$params->{scanning} = Slim::Music::Import->stillScanning() ? 1 : 0;
+
+	if (my $report = Plugins::DiscogsCollection::API->cache->get('onlinegenres_report')) {
+		$params->{genreReport} = $report;
+		$params->{genreReportTime} = Slim::Utils::DateTime::shortDateF($report->{time}) . ' ' . Slim::Utils::DateTime::timeF($report->{time});
+	}
 
 	# what the last scan left unsorted (sorting the artists of other services)
 	if (my $report = Plugins::DiscogsCollection::API->cache->get('artistsort_report')) {

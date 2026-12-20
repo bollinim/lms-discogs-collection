@@ -11,6 +11,7 @@ The imported albums are **not playable**, because they are physical media. If yo
 ## Features
 
 - Imports your whole Discogs collection, or a single collection folder.
+- Optionally gives **TIDAL and Discogs albums your genre** for the same artist (from your files, or from albums you've already classified); Discogs records keep their Discogs genres too.
 - **Search on TIDAL** in the album and track info (with the TIDAL plugin), without the title suffixes - to listen to a record you own or want.
 - Optionally imports your **wantlist** too, clearly marked (`[Wantlist]` title suffix, `DISCOGS_WANTLIST` tag), so you can browse the records you're looking for next to the ones you own - or leave them out with a virtual library.
 - Full tracklists, with vinyl sides mapped to discs (A/B → disc 1, C/D → disc 2, …) and correct track numbering per disc.

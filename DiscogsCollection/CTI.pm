@@ -279,6 +279,11 @@ sub startScan {
 	eval { Plugins::DiscogsCollection::ArtistSort->run() };
 	Slim::Utils::Log::logger('plugin.discogs')->error("Sorting the artists failed: $@") if $@;
 
+	# genres for the albums of other services (TIDAL...)
+	require Plugins::DiscogsCollection::OnlineGenres;
+	eval { Plugins::DiscogsCollection::OnlineGenres->run() };
+	Slim::Utils::Log::logger('plugin.discogs')->error("Setting the genres of online albums failed: $@") if $@;
+
 	Slim::Music::Import->endImporter($class);
 }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.12.0] - 2026-12-20
+
+- Your genres for TIDAL and Discogs albums (setting *Your genres for TIDAL and Discogs albums*): after each scan, online albums without a genre, and Discogs records without any of your genres, get the genre you use most for the same artist - taken from your music files, from the online albums and from the records you've already classified (only your genres, not the Discogs ones). Classifying one album of an artist by hand is enough for the others. Discogs records keep their Discogs genres. The settings page shows how many albums got a genre and how many are still without.
+
 ## [1.11.3] - 2026-12-20
 
 - Names with accents (Capuçon, Grimaud, Strønen…) were searched on Discogs with garbled characters, so they were never found - and showed garbled in the report. Fixed.
