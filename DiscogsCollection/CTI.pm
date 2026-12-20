@@ -64,6 +64,7 @@ my %TAGS = (
 	'ORIGINAL DATE'                 => 'original_year',
 	'ORIGDATE'                      => 'original_year',
 	'DISCOGS_DIGITAL'               => 'digital',    # computed when copying, see Match.pm
+	'DISCOGS_OWNED'                 => 'owned',      # on your files and online albums: you own the record (its format)
 	'DISCOGS_RATING'                => 'rating',
 	'DISCOGS_FOLDER'                => 'folder',
 	'DISCOGS_DATE_ADDED'            => 'date_added',
@@ -202,14 +203,24 @@ sub sync {
 			WHERE d.field = ?');
 
 		while (my ($tag, $field) = each %$wanted) {
-			next if $field eq 'digital';
+			next if $field eq 'digital' || $field eq 'owned';
 			$insert->execute($tag, $field);
 			$count += $insert->rows;
 		}
 
 		# digital versions of the Discogs albums: computed now, as the library may have changed
-		if (my @digitalTags = grep { $wanted->{$_} eq 'digital' } keys %$wanted) {
-			$count += $class->_syncDigital(\@digitalTags);
+		my @digitalTags = grep { $wanted->{$_} eq 'digital' } keys %$wanted;
+		my @ownedTags   = grep { $wanted->{$_} eq 'owned' } keys %$wanted;
+
+		# DISCOGS_OWNED is on your files and online albums: remove what we wrote last time
+		my $deleteOwned = $dbh->prepare('DELETE FROM ' . CTI_TABLE . ' WHERE attr = ? AND url NOT LIKE \'discogs://%\'');
+		$deleteOwned->execute($_) foreach keys %{ { map { $_ => 1 } (@ownedTags, 'DISCOGS_OWNED') } };
+
+		if (@digitalTags || @ownedTags) {
+			require Plugins::DiscogsCollection::Match;
+			my $versions = Plugins::DiscogsCollection::Match->digitalVersions();
+			$count += $class->_syncDigital(\@digitalTags, $versions) if @digitalTags;
+			$count += $class->_syncOwned(\@ownedTags, $versions) if @ownedTags;
 		}
 
 		$dbh->commit if $transaction;
@@ -228,10 +239,7 @@ sub sync {
 
 # DISCOGS_DIGITAL: where the album is available digitally ("Library", "TIDAL"...), or "No"
 sub _syncDigital {
-	my ($class, $tags) = @_;
-
-	require Plugins::DiscogsCollection::Match;
-	my $versions = Plugins::DiscogsCollection::Match->digitalVersions();
+	my ($class, $tags, $versions) = @_;
 
 	my $dbh = Slim::Schema->dbh;
 	my $tracks = $dbh->selectall_arrayref("SELECT id, url, urlmd5, album FROM tracks WHERE url LIKE 'discogs://%'");
@@ -264,6 +272,51 @@ sub _syncDigital {
 	return $count;
 }
 
+
+# DISCOGS_OWNED on the digital versions (your files, TIDAL...) of the records in your Discogs collection
+# (not the wantlist): the format of your copy ("Vinyl", "CD"...)
+sub _syncOwned {
+	my ($class, $tags, $versions) = @_;
+
+	my $dbh = Slim::Schema->dbh;
+
+	# format of each record of the collection
+	my %formats;
+	my $rows = $dbh->selectall_arrayref('SELECT DISTINCT albums.id, d.value FROM albums
+		JOIN tracks ON tracks.album = albums.id
+		JOIN ' . TABLE . ' d ON d.url = tracks.url AND d.field = \'media\'
+		WHERE albums.extid LIKE \'discogs:album:%\'') || [];
+	push @{ $formats{$_->[0]} }, $_->[1] foreach @$rows;
+
+	# digital album -> formats of the records you own
+	my %owned;
+	while (my ($discogsAlbum, $list) = each %$versions) {
+		my $f = $formats{$discogsAlbum} || next;    # wantlist: not owned
+		foreach my $version (@$list) {
+			$owned{ $version->{id} }->{$_} = 1 foreach @$f;
+		}
+	}
+
+	return 0 unless %owned;
+
+	my $tracks = $dbh->prepare('SELECT id, url, urlmd5 FROM tracks WHERE album = ?');
+	my $insert = $dbh->prepare('INSERT INTO ' . CTI_TABLE . ' (track, url, urlmd5, type, attr, value, valuesort) VALUES (?, ?, ?, \'customtag\', ?, ?, ?)');
+	my $count = 0;
+
+	while (my ($album, $f) = each %owned) {
+		$tracks->execute($album);
+		while (my ($id, $url, $urlmd5) = $tracks->fetchrow_array) {
+			foreach my $tag (@$tags) {
+				foreach my $value (sort keys %$f) {
+					$insert->execute($id, $url, $urlmd5, $tag, $value, Slim::Utils::Text::ignoreCaseArticles($value));
+					$count++;
+				}
+			}
+		}
+	}
+
+	return $count;
+}
 
 # Post-scan importer: runs after CTI's own importer (weight 999), which rebuilds its table
 package Plugins::DiscogsCollection::CTI::PostScan;

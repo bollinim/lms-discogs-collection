@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.13.0] - 2026-12-20
+
+- New Custom Tag Importer tag `DISCOGS_OWNED`: set on your digital albums (files and TIDAL) that you also own as a record in your Discogs collection (not the wantlist), with the format of your copy ("Vinyl", "CD"…). Use it for a virtual library "Records I own" of your digital albums, eg. with Virtual Library Creator: custom tag `DISCOGS_OWNED` = `Vinyl`.
+
 ## [1.12.0] - 2026-12-20
 
 - Your genres for TIDAL and Discogs albums (setting *Your genres for TIDAL and Discogs albums*): after each scan, online albums without a genre, and Discogs records without any of your genres, get the genre you use most for the same artist - taken from your music files, from the online albums and from the records you've already classified (only your genres, not the Discogs ones). Classifying one album of an artist by hand is enough for the others. Discogs records keep their Discogs genres. The settings page shows how many albums got a genre and how many are still without.

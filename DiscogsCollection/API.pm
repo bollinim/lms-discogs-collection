@@ -30,7 +30,7 @@ use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated request
 use constant RELEASE_TTL   => '180 days';
 use constant NOT_FOUND_TTL => '30 days';
 use constant DATA_VERSION  => 5;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.12 +https://github.com/bollinim/lms-discogs-collection';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.13 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
