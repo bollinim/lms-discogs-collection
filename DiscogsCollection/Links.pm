@@ -100,7 +100,10 @@ sub trackLinks {
 	my $album = eval { $track->album };
 	my @items = blessed($album) ? versionItems($client, $album, $filter) : ();
 
-	return @items ? \@items : undef unless $prefs->get('infoLinks');
+	if (!$prefs->get('infoLinks')) {
+		push @items, _tidalSearchItem($client, $album) if blessed($album);
+		return @items ? \@items : undef;
+	}
 
 	my @links = map { _item(_ctiLabel($_->[0]), $_->[1]) } @{ _ctiLinks($track->id) };
 
@@ -111,7 +114,37 @@ sub trackLinks {
 
 	push @items, @links;
 
+	push @items, _tidalSearchItem($client, $album) if blessed($album);
+
 	return @items ? \@items : undef;
+}
+
+# Search a Discogs album on TIDAL, without the suffixes this plugin adds to the title.
+# (TIDAL's own "On TIDAL" searches with the title as it is: "Kind Of Blue [Wantlist]")
+sub _tidalSearchItem {
+	my ($client, $album) = @_;
+
+	return unless (eval { $album->extid } || '') =~ /^discogs:(?:album|want):/;
+	return unless Plugins::TIDAL::Plugin->can('searchEverything');
+
+	my $title = Plugins::DiscogsCollection::Match->stripSuffixes($album->title);
+	return unless $title;
+
+	# the album artists, in the order of the release ("Prince The Revolution")
+	my $artist = eval {
+		my @contributors = $album->artistsForRoles('ALBUMARTIST');
+		@contributors = $album->artistsForRoles('ARTIST') unless @contributors;
+		my $main = $album->contributor;
+		@contributors = sort { ($main && $b->id == $main->id) <=> ($main && $a->id == $main->id) || $a->id <=> $b->id } @contributors;
+		join(' ', grep { $_ !~ /^various/i } map { $_->name } @contributors[0 .. ($#contributors < 1 ? $#contributors : 1)]);
+	} || '';
+
+	return {
+		name => Slim::Utils::Strings::cstring($client, 'PLUGIN_DISCOGS_SEARCH_TIDAL') . ": $title",
+		type => 'link',
+		url  => \&Plugins::TIDAL::Plugin::searchEverything,
+		passthrough => [{ query => join(' ', grep { $_ } $artist, $title) }],
+	};
 }
 
 # --- digital versions of the Discogs albums, and the other way round ---
@@ -279,7 +312,10 @@ sub albumLinks {
 
 	my @versionItems = versionItems($client, $album, $filter);
 
-	return @versionItems ? \@versionItems : undef unless $prefs->get('infoLinks');
+	if (!$prefs->get('infoLinks')) {
+		push @versionItems, _tidalSearchItem($client, $album);
+		return @versionItems ? \@versionItems : undef;
+	}
 
 	my @trackIds = eval { map { $_->id } $album->tracks->all };
 	my @links = @{ _ctiLinks(@trackIds) };
@@ -297,6 +333,7 @@ sub albumLinks {
 	}
 
 	unshift @items, @versionItems;
+	push @items, _tidalSearchItem($client, $album);
 
 	return @items ? \@items : undef;
 }

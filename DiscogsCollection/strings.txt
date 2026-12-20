@@ -188,6 +188,10 @@ PLUGIN_DISCOGS_IN_COLLECTION
 	EN	In your Discogs collection
 	IT	Nella tua collezione Discogs
 
+PLUGIN_DISCOGS_SEARCH_TIDAL
+	EN	Search on TIDAL
+	IT	Cerca su TIDAL
+
 PLUGIN_DISCOGS_IN_WANTLIST
 	EN	In your Discogs wantlist
 	IT	Nella tua wantlist Discogs

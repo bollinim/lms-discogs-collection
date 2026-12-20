@@ -39,19 +39,27 @@ sub _plain {
 	return $text;
 }
 
+# the title suffixes added by this plugin, e.g. "[Vinyl]", "[Wantlist]"
+sub stripSuffixes {
+	my ($class, $title) = @_;
+
+	$title //= '';
+
+	foreach my $suffix (grep { $_ } map { $prefs->get($_) } qw(wantlistSuffix titleSuffix)) {
+		my $re = quotemeta($suffix);
+		$re =~ s/\\\{format\\\}/.*?/gi;
+		$title =~ s/\s*$re\s*$//i;
+	}
+
+	return $title;
+}
+
 sub normalizeTitle {
 	my ($class, $title, $isDiscogs) = @_;
 
 	$title //= '';
 
-	# the title suffixes added by this plugin, e.g. "[Vinyl]", "[Wantlist]"
-	if ($isDiscogs) {
-		foreach my $suffix (grep { $_ } map { $prefs->get($_) } qw(wantlistSuffix titleSuffix)) {
-			my $re = quotemeta($suffix);
-			$re =~ s/\\\{format\\\}/.*?/gi;
-			$title =~ s/\s*$re\s*$//i;
-		}
-	}
+	$title = $class->stripSuffixes($title) if $isDiscogs;
 
 	$title =~ s/\s*[\(\[][^\)\]]*$EDITION[^\)\]]*[\)\]]//g;   # "(2011 Remaster)"
 	$title =~ s/\s+[-–]\s+[^-–]*$EDITION.*$//;               # "Title - 2011 Remaster"
