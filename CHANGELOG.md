@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.5] - 2026-12-20
+
+- Bands led by someone are sorted by the leader: "The Miles Davis Quintet" -> "Davis, Miles", "Jack DeJohnette's Special Edition" -> "DeJohnette, Jack", "Bill Evans Trio" -> "Evans, Bill". The leader must be a person on Discogs (real name or member of groups), so "Electric Light Orchestra" stays as it is.
+- Artists you follow on TIDAL (or other services) without albums in the library are sorted too.
+- With the `plugin.discogs` log at *Info*, the scanner log says why each artist was left alone ("not found on Discogs with this exact name", "group on Discogs", "looks like a group or a single name", "Discogs search failed"…) plus a summary, and what the automatic sorting would do for the artists in your exceptions.
+- Artists whose Discogs data could not be read are retried the next day (was 30 days).
+
 ## [1.10.4] - 2026-12-19
 
 - Sort names: many musicians have neither a real name nor groups on Discogs (eg. classical soloists), so they were taken for groups and left unsorted. Now an artist is sorted as a person unless Discogs lists members or the name looks like a group ("Trio", "Quartet", "Orchestra", "Ensemble"…). Discogs data is read again once (new cache).
