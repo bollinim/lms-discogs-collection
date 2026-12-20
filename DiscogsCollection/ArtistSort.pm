@@ -121,7 +121,7 @@ sub run { if (main::SCANNER) {
 
 	# what would the automatic sorting have done for your exceptions?
 	foreach (grep { $overrides->{_key($_->[1])} } @$artists) {
-		my $name = $_->[1];
+		my $name = Slim::Utils::Unicode::utf8decode($_->[1]);
 		my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
 		push @{ $report{exceptions} }, [ $name, $overrides->{_key($name)}, $sort || '', _reasonCode($reason) ];
 		main::INFOLOG && $log->is_info && $log->info("Exception used: $name = " . $overrides->{_key($name)} . ' (automatic: ' . ($sort || '-') . ', ' . ($reason || '') . ')');
@@ -150,7 +150,10 @@ sub run { if (main::SCANNER) {
 	my $lastCommit = time();
 
 	foreach my $artist (@todo) {
-		my ($id, $name, $namesort) = @$artist;
+		my ($id, $rawName, $namesort) = @$artist;
+
+		# the database gives us bytes: decode for Discogs and for the report
+		my $name = Slim::Utils::Unicode::utf8decode($rawName);
 
 		$progress->update($name);
 
@@ -161,6 +164,10 @@ sub run { if (main::SCANNER) {
 
 		my ($sort, $reason) = Plugins::DiscogsCollection::API->sortNameByName($name);
 		$sort = Slim::Utils::Text::ignoreCaseArticles($sort) if $sort;
+
+		# already right ("Lang Lang" -> "Lang, Lang")
+		next if $sort && ($reason || '') =~ /^(?:Discogs artist|not found on Discogs: sorted|led by)/
+			&& $sort eq Slim::Utils::Text::ignoreCaseArticles($name);
 
 		if (!$sort || $sort eq ($namesort || '')) {
 			$reason ||= 'unknown';

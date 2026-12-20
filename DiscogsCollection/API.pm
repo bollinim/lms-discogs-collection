@@ -399,13 +399,35 @@ sub artistSortName {
 }
 
 # could this be "First Last"? Groups ("Simon & Garfunkel", "The Who", "Bill Evans Trio") can't
+use constant GROUP_WORDS => qr/\b(?:band|trio|quartet|quintet|sextet|septet|octet|nonet|orchestra|orchestre|orchester|orquesta|orkest|ensemble|choir|chorus|chor|coro|koor|consort|players|singers|brothers|sisters|boys|girls|ramblers|friends|group|project|experience|collective|quartett|quintett|philharmoni\w*|filharmoni\w*|symphon\w*|sinfoni\w*|camerata|academy|akademie|accademia|soloists|solisten|solisti|string|strings|big|jazz|all[- ]stars|chamber|kammer\w*|chorknaben|knaben|kapelle|staatskapelle|concert|concerto|musici|musiciens|bande|cathedral|college|radio|festival|opera|oper)\b/i;
+
 sub _maybePerson {
 	my ($name) = @_;
-	my @words = split /\s+/, $name;
+	my @words = split /\s+/, _cleanName($name);
 	return @words > 1
-		&& $name !~ /[&+\/,]|\band\b|^(?:the|dj|mc|lil|el|la|los|les)\s/i
+		&& $name !~ /[&+\/,]|\band\b|\bwith\b|^(?:the|dj|mc|lil|el|la|los|les|i|il|le)\s/i
 		&& $name !~ /^various/i
-		&& $name !~ /\b(?:band|trio|quartet|quintet|sextet|septet|octet|orchestra|orchestre|orchester|orquesta|ensemble|choir|chorus|chor|coro|consort|players|singers|brothers|sisters|group|project|experience|collective|quartett|quintett|philharmoni\w*|symphon\w*|sinfonia|camerata|academy|akademie|soloists|solisti|string|strings|big|jazz|all[- ]stars)\b/i;
+		&& $name !~ GROUP_WORDS;
+}
+
+# "George Caird (oboe)" -> "George Caird"
+sub _cleanName {
+	my $name = shift // '';
+	$name =~ s/\s*\([^)]*\)\s*$//;
+	$name =~ s/^\s+|\s+$//g;
+	return $name;
+}
+
+# "Miles Davis" -> "Davis, Miles"; "Sammy Davis Jr." -> "Davis Jr., Sammy"
+sub _lastFirst {
+	my @words = split /\s+/, _cleanName(shift);
+	my $last = pop @words;
+
+	if (@words > 1 && $last =~ /^(?:Jr\.?|Sr\.?|II|III|IV|S\.J\.?)$/i) {
+		$last = pop(@words) . " $last";
+	}
+
+	return "$last, " . join(' ', @words);
 }
 
 # in list context also returns why the name was left alone (for the log)
@@ -420,15 +442,7 @@ sub _personSortName { if (main::SCANNER) {
 	return ($name, "could not read Discogs artist $id") if !$info->{loaded};
 	return ($name, "group on Discogs (artist $id has members)") if $info->{group};
 
-	my @words = split /\s+/, $name;
-	my $last = pop @words;
-
-	# Sammy Davis Jr. -> "Davis Jr., Sammy"
-	if (@words > 1 && $last =~ /^(?:Jr\.?|Sr\.?|II|III|IV)$/i) {
-		$last = pop(@words) . " $last";
-	}
-
-	return ("$last, " . join(' ', @words), "Discogs artist $id");
+	return (_lastFirst($name), "Discogs artist $id");
 } }
 
 sub _nameKey {
@@ -459,9 +473,12 @@ sub sortNameByName { if (main::SCANNER) {
 
 	return ($name, 'looks like a group or a single name') unless _maybePerson($name);
 
-	my $id = $class->_searchArtistId($name);
+	my $id = $class->_searchArtistId(_cleanName($name));
 	return (undef, 'Discogs search failed (' . ($lastStatus || 'no answer') . ')') unless defined $id;
-	return (undef, 'not found on Discogs with this exact name') unless $id;
+
+	# Discogs doesn't know this exact name (often another spelling: "David Oistrach"):
+	# the name looks like a person's, so sort it as such
+	return (_lastFirst($name), 'not found on Discogs: sorted as a person') unless $id;
 
 	return $class->_personSortName($name, $id);
 } }
@@ -476,8 +493,12 @@ sub _leaderOf {
 	if ($n =~ /^(.+?)['\x{2019}]s\s+\S/) {
 		$leader = $1;
 	}
-	elsif ($n =~ /^(.+?)\s+(?:trio|quartet|quintet|sextet|septet|octet|nonet|tentet|big band|band|orchestra|ensemble|group|all[- ]stars|special edition|new quartet|new quintet|combo)$/i) {
-		$leader = $1;
+	else {
+		# "Paul Butterfield Blues Band" -> "Paul Butterfield": drop the band words at the end
+		my $words = qr/(?:trio|quartet|quintet|sextet|septet|octet|nonet|tentet|band|orchestra|ensemble|group|combo|all[- ]stars|stars|special|edition|new|big|blues|jazz|jug|string|brass|rhythm|swing|dixieland|rock|soul|funk|revue)/i;
+		my $stripped = $n;
+		1 while $stripped =~ s/\s+$words$//;
+		$leader = $stripped if $stripped ne $n;
 	}
 
 	return unless $leader && _maybePerson($leader);

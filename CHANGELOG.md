@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.3] - 2026-12-20
+
+- Names with accents (Capuçon, Grimaud, Strønen…) were searched on Discogs with garbled characters, so they were never found - and showed garbled in the report. Fixed.
+- Artists not found on Discogs (often a different spelling: "David Oistrach") are sorted as people when their name looks like a person's.
+- More names recognised as groups (Chamber, Solisten, Chorknaben, Kapelle, Radio, Opera…); notes in brackets ("George Caird (oboe)") and "S.J." are handled.
+- Bands led by someone: band words at the end are removed one by one ("The Paul Butterfield Blues Band" -> "Butterfield, Paul").
+- The report no longer lists artists whose name is already right as it is ("Lang Lang").
+
 ## [1.11.2] - 2026-12-20
 
 - Settings page: *Artists left unsorted* lists, after each scan, the artists of other services that were left as they are and why (not found on Discogs, group…), and for your exceptions what the automatic sorting would do. No need to enable the log.
