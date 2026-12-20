@@ -88,7 +88,8 @@ sub _candidates {
 			AND tracks.remote = 1 AND tracks.url NOT LIKE 'discogs://%'
 		)
 		-- artists you follow on a service, without albums in the library (eg. TIDAL favourite artists)
-		OR (contributors.extid IS NOT NULL AND contributors.extid != '' AND contributors.extid NOT LIKE 'discogs:%')
+		-- (extid is a sorted list: "discogs:artist:1,tidal:artist:2")
+		OR (contributors.extid != '' AND (contributors.extid NOT LIKE 'discogs:%' OR contributors.extid LIKE '%,%'))
 	}) || [];
 }
 
