@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.0] - 2026-12-20
+
+- "Search on TIDAL" in the album and track info of Discogs albums (when the TIDAL plugin is installed): searches TIDAL with the album artists and the title without the suffixes this plugin adds ("[Vinyl]", "[Wantlist]"). TIDAL's own "On TIDAL" searches with the title as it is.
+
 ## [1.10.5] - 2026-12-20
 
 - Bands led by someone are sorted by the leader: "The Miles Davis Quintet" -> "Davis, Miles", "Jack DeJohnette's Special Edition" -> "DeJohnette, Jack", "Bill Evans Trio" -> "Evans, Bill". The leader must be a person on Discogs (real name or member of groups), so "Electric Light Orchestra" stays as it is.
