@@ -30,7 +30,7 @@ use constant MIN_INTERVAL  => 1.1;     # Discogs allows 60 authenticated request
 use constant RELEASE_TTL   => '180 days';
 use constant NOT_FOUND_TTL => '30 days';
 use constant DATA_VERSION  => 5;      # bump to force a new import after an update
-use constant USER_AGENT    => 'LyrionDiscogsCollection/1.11 +https://github.com/bollinim/lms-discogs-collection';
+use constant USER_AGENT    => 'LyrionDiscogsCollection/1.12 +https://github.com/bollinim/lms-discogs-collection';
 
 my $log = Slim::Utils::Log->addLogCategory({
 	category     => 'plugin.discogs',
@@ -49,6 +49,7 @@ $prefs->init({
 	genreMode       => '',    # genres | styles | both
 	sortArtists     => 1,
 	sortOtherArtists => 0,    # sort names for the artists of other services (TIDAL...)
+	onlineGenres    => 0,     # genres for the albums of other services, from your files
 	artistSortOverrides => '',
 	separateComposers => 1,   # classical: composers are not album artists
 	infoLinks       => 1,     # clickable links in track/album info

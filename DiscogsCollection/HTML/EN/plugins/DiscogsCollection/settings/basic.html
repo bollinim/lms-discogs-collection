@@ -46,6 +46,16 @@
 		</select>
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_DISCOGS_ONLINE_GENRES" desc="PLUGIN_DISCOGS_ONLINE_GENRES_DESC" %]
+		<input type="checkbox" name="pref_onlineGenres" id="onlineGenres" value="1" [% IF prefs.pref_onlineGenres %]checked[% END %] />
+		<label for="onlineGenres">[% "PLUGIN_DISCOGS_ONLINE_GENRES_LABEL" | string %]</label>
+		[% IF genreReport && prefs.pref_onlineGenres %]
+		<div style="margin-top: 6px">[% "PLUGIN_DISCOGS_SORT_REPORT_SUMMARY" | string %] [% genreReportTime %]:</div>
+		<div>[% "PLUGIN_DISCOGS_ONLINE_GENRES_ONLINE" | string %]: [% genreReport.assigned %] [% "PLUGIN_DISCOGS_ONLINE_GENRES_ASSIGNED" | string %], [% genreReport.missing %] [% "PLUGIN_DISCOGS_ONLINE_GENRES_MISSING" | string %]</div>
+		<div>[% "PLUGIN_DISCOGS_ONLINE_GENRES_DISCOGS" | string %]: [% genreReport.discogsAssigned || 0 %] [% "PLUGIN_DISCOGS_ONLINE_GENRES_ASSIGNED" | string %], [% genreReport.discogsMissing || 0 %] [% "PLUGIN_DISCOGS_ONLINE_GENRES_MISSING" | string %]</div>
+		[% END %]
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_DISCOGS_SORT" desc="PLUGIN_DISCOGS_SORT_DESC" %]
 		<input type="checkbox" name="pref_sortArtists" id="sortArtists" value="1" [% IF prefs.pref_sortArtists %]checked[% END %] />
 		<label for="sortArtists">[% "PLUGIN_DISCOGS_SORT_LABEL" | string %]</label>

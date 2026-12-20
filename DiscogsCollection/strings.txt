@@ -136,6 +136,34 @@ PLUGIN_DISCOGS_SORT_OVERRIDES_DESC
 	EN	One artist per line, as "Name = Sort name" (e.g. "Arlo Guthrie = Guthrie, Arlo"). Applies to every artist - your files, your Discogs collection and the other services - after each scan, and takes precedence over the tags and over Discogs. Case and accents don't matter in the name.
 	IT	Un artista per riga, nella forma "Nome = Nome per l'ordinamento" (per esempio "Arlo Guthrie = Guthrie, Arlo"). Vale per tutti gli artisti, dei tuoi file, della collezione Discogs e degli altri servizi, viene applicata dopo ogni scansione e ha la precedenza sui tag e su Discogs. Maiuscole e accenti nel nome non contano.
 
+PLUGIN_DISCOGS_ONLINE_GENRES
+	EN	Your genres for TIDAL and Discogs albums
+	IT	I tuoi generi per gli album TIDAL e Discogs
+
+PLUGIN_DISCOGS_ONLINE_GENRES_DESC
+	EN	TIDAL and other services usually import albums without a genre, and your Discogs records only have the Discogs genres. With this option, after each scan these albums get the genre you use most for the same artist - your own genres ("Blues US", "Rock UK"…), taken from your music files, from the online albums and from the records you've already classified (eg. with the Online Library genre replacement). So classifying one album of an artist by hand is enough for the others. Online albums get it as their genre; Discogs records get it next to the Discogs genres. Albums which already have one of your genres are left alone.
+	IT	TIDAL e gli altri servizi di solito importano gli album senza genere, e i tuoi dischi Discogs hanno solo i generi di Discogs. Con questa opzione, dopo ogni scansione questi album ricevono il genere che usi più spesso per lo stesso artista: i tuoi generi ("Blues US", "Rock UK"…), presi dai tuoi file, dagli album online e dai dischi che hai già classificato (per esempio con la sostituzione dei generi di Online Library). Così basta classificare a mano un album di un artista perché gli altri lo seguano. Gli album online lo ricevono come genere; i dischi Discogs lo ricevono accanto ai generi Discogs. Gli album che hanno già uno dei tuoi generi non vengono toccati.
+
+PLUGIN_DISCOGS_ONLINE_GENRES_LABEL
+	EN	Give TIDAL and Discogs albums your genre for the same artist
+	IT	Assegna agli album TIDAL e Discogs il tuo genere per lo stesso artista
+
+PLUGIN_DISCOGS_ONLINE_GENRES_ONLINE
+	EN	TIDAL albums
+	IT	Album TIDAL
+
+PLUGIN_DISCOGS_ONLINE_GENRES_DISCOGS
+	EN	Discogs records
+	IT	Dischi Discogs
+
+PLUGIN_DISCOGS_ONLINE_GENRES_ASSIGNED
+	EN	got a genre
+	IT	con genere assegnato
+
+PLUGIN_DISCOGS_ONLINE_GENRES_MISSING
+	EN	still without (artist not classified anywhere)
+	IT	ancora senza (artista non classificato altrove)
+
 PLUGIN_DISCOGS_SORT_REPORT
 	EN	Artists left unsorted
 	IT	Artisti non ordinati
