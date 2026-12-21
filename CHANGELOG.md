@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.13.1] - 2026-12-21
+
+- Your genres for Discogs records: a record counted as already classified when it had a Discogs genre or style that your files also use (eg. "Jazz", "Rock", "Modal"), so many records got nothing. Now only genres that aren't the record's Discogs genres or styles count as yours.
+
 ## [1.13.0] - 2026-12-20
 
 - New Custom Tag Importer tag `DISCOGS_OWNED`: set on your digital albums (files and TIDAL) that you also own as a record in your Discogs collection (not the wantlist), with the format of your copy ("Vinyl", "CD"…). Use it for a virtual library "Records I own" of your digital albums, eg. with Virtual Library Creator: custom tag `DISCOGS_OWNED` = `Vinyl`.
