@@ -13,8 +13,16 @@ use strict;
 
 use Slim::Utils::Log;
 use Slim::Utils::Prefs;
+use Slim::Utils::Unicode;
 
 use Plugins::DiscogsCollection::API;
+
+# the genres of Discogs (styles are per record)
+# (also their pieces, in case the server splits "Folk, World, & Country" into several genres)
+use constant DISCOGS_GENRES => { map { lc($_) => 1 } map { ($_, split(/\s*[,\/]\s*/, $_)) } (
+	'Blues', 'Brass & Military', "Children's", 'Classical', 'Electronic', 'Folk, World, & Country',
+	'Funk / Soul', 'Hip Hop', 'Jazz', 'Latin', 'Non-Music', 'Pop', 'Reggae', 'Rock', 'Stage & Screen',
+) };
 
 my $log   = logger('plugin.discogs');
 my $prefs = preferences('plugin.discogs');
@@ -31,13 +39,6 @@ sub run { if (main::SCANNER) {
 	my ($noGenreId) = $dbh->selectrow_array('SELECT id FROM genres WHERE name = ?', undef, $noGenre);
 	$noGenreId ||= -1;
 
-	# your genres: those of your files and of the online albums (not Discogs) you've classified
-	my %mine = map { $_->[0] => 1 } @{ $dbh->selectall_arrayref(q{
-		SELECT DISTINCT genre_track.genre
-		FROM genre_track JOIN tracks ON tracks.id = genre_track.track
-		WHERE (tracks.remote = 0 OR tracks.url NOT LIKE 'discogs://%') AND genre_track.genre != ?
-	}, undef, $noGenreId) || [] };
-
 	my %report = (time => time(), assigned => 0, missing => 0, discogsAssigned => 0, discogsMissing => 0);
 
 	# online albums (not Discogs) without any genre
@@ -52,6 +53,26 @@ sub run { if (main::SCANNER) {
 		)
 	}, undef, $noGenreId) || [];
 
+	# The genres Discogs gives a record: its genre and styles. Anything else on a Discogs album is yours.
+	# (Your files may use names Discogs uses too, eg. "Jazz": that's not enough to say a record is classified.)
+	my %genreName = map { $_->[0] => lc Slim::Utils::Unicode::utf8decode($_->[1]) }
+		@{ $dbh->selectall_arrayref('SELECT id, name FROM genres') || [] };
+
+	my %discogsNames;
+	foreach (@{ $dbh->selectall_arrayref(q{
+		SELECT DISTINCT tracks.album, d.value
+		FROM } . Plugins::DiscogsCollection::CTI::TABLE() . q{ d JOIN tracks ON tracks.url = d.url
+		WHERE d.field = 'style'
+	}) || [] }) {
+		$discogsNames{$_->[0]}->{ lc Slim::Utils::Unicode::utf8decode($_->[1]) } = 1;
+	}
+
+	my $isDiscogsGenre = sub {
+		my ($album, $genre) = @_;
+		my $name = $genreName{$genre} // '';
+		return DISCOGS_GENRES->{$name} || ($discogsNames{$album} && $discogsNames{$album}->{$name});
+	};
+
 	# Discogs albums without any of your genres (they keep the Discogs ones)
 	my @discogs;
 	my $discogsGenres = $dbh->selectall_arrayref(q{
@@ -65,7 +86,7 @@ sub run { if (main::SCANNER) {
 
 	foreach (@$discogsGenres) {
 		my ($albumId, $artist, $genres) = @$_;
-		next if grep { $mine{$_} } split /,/, ($genres || '');
+		next if grep { $_ != $noGenreId && !$isDiscogsGenre->($albumId, $_) } split /,/, ($genres || '');
 		push @discogs, [ $albumId, $artist ];
 	}
 
@@ -78,7 +99,7 @@ sub run { if (main::SCANNER) {
 	# online albums and in the records you've classified - only your genres, not those of Discogs
 	my %counts;
 	my $rows = $dbh->selectall_arrayref(q{
-		SELECT contributor_track.contributor, genre_track.genre, tracks.album
+		SELECT contributor_track.contributor, genre_track.genre, tracks.album, (tracks.url LIKE 'discogs://%') AS discogs
 		FROM contributor_track
 		JOIN tracks ON tracks.id = contributor_track.track
 		JOIN genre_track ON genre_track.track = tracks.id
@@ -87,8 +108,9 @@ sub run { if (main::SCANNER) {
 	}, undef, $noGenreId) || [];
 
 	foreach (@$rows) {
-		my ($artist, $genre) = @$_;
-		$counts{$artist}->{$genre}++ if $mine{$genre};
+		my ($artist, $genre, $album, $isDiscogs) = @$_;
+		next if $isDiscogs && $isDiscogsGenre->($album, $genre);
+		$counts{$artist}->{$genre}++;
 	}
 
 	my %favourite;
