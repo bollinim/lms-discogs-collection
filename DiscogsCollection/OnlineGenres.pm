@@ -39,19 +39,28 @@ sub run { if (main::SCANNER) {
 	my ($noGenreId) = $dbh->selectrow_array('SELECT id FROM genres WHERE name = ?', undef, $noGenre);
 	$noGenreId ||= -1;
 
+	# the genre the services give all their tracks ("TIDAL"): not a real genre either - it stays, though
+	my %placeholder = ($noGenreId => 1);
+	foreach (@{ $dbh->selectall_arrayref('SELECT id, name FROM genres') || [] }) {
+		$placeholder{$_->[0]} = 1 if lc($_->[1] || '') =~ /^(?:tidal|wimp|qobuz|spotify|deezer|youtube|soundcloud|bandcamp)$/;
+	}
+
 	my %report = (time => time(), assigned => 0, missing => 0, discogsAssigned => 0, discogsMissing => 0);
 
-	# online albums (not Discogs) without any genre
-	my $online = $dbh->selectall_arrayref(q{
-		SELECT albums.id, albums.contributor
+	# online albums (not Discogs) without a real genre
+	my $online = [];
+	foreach (@{ $dbh->selectall_arrayref(q{
+		SELECT albums.id, albums.contributor, GROUP_CONCAT(DISTINCT genre_track.genre)
 		FROM albums
+		JOIN tracks ON tracks.album = albums.id
+		LEFT JOIN genre_track ON genre_track.track = tracks.id
 		WHERE albums.extid IS NOT NULL AND albums.extid != '' AND albums.extid NOT LIKE 'discogs:%'
-		AND EXISTS (SELECT 1 FROM tracks WHERE tracks.album = albums.id)
-		AND NOT EXISTS (
-			SELECT 1 FROM tracks JOIN genre_track ON genre_track.track = tracks.id
-			WHERE tracks.album = albums.id AND genre_track.genre != ?
-		)
-	}, undef, $noGenreId) || [];
+		GROUP BY albums.id
+	}) || [] }) {
+		my ($albumId, $artist, $genres) = @$_;
+		next if grep { !$placeholder{$_} } split /,/, ($genres || '');
+		push @$online, [ $albumId, $artist ];
+	}
 
 	# The genres Discogs gives a record: its genre and styles. Anything else on a Discogs album is yours.
 	# (Your files may use names Discogs uses too, eg. "Jazz": that's not enough to say a record is classified.)
@@ -86,7 +95,7 @@ sub run { if (main::SCANNER) {
 
 	foreach (@$discogsGenres) {
 		my ($albumId, $artist, $genres) = @$_;
-		next if grep { $_ != $noGenreId && !$isDiscogsGenre->($albumId, $_) } split /,/, ($genres || '');
+		next if grep { !$placeholder{$_} && !$isDiscogsGenre->($albumId, $_) } split /,/, ($genres || '');
 		push @discogs, [ $albumId, $artist ];
 	}
 
@@ -109,6 +118,7 @@ sub run { if (main::SCANNER) {
 
 	foreach (@$rows) {
 		my ($artist, $genre, $album, $isDiscogs) = @$_;
+		next if $placeholder{$genre};
 		next if $isDiscogs && $isDiscogsGenre->($album, $genre);
 		$counts{$artist}->{$genre}++;
 	}
