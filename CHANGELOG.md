@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.13.2] - 2026-12-23
+
+- Your genres for TIDAL albums: the TIDAL plugin gives all its tracks the genre "TIDAL", so its albums counted as already classified and got nothing. "TIDAL" (and the names of the other services) no longer counts as a genre: those albums now get yours next to it. It isn't used as anybody's favourite genre either.
+
 ## [1.13.1] - 2026-12-21
 
 - Your genres for Discogs records: a record counted as already classified when it had a Discogs genre or style that your files also use (eg. "Jazz", "Rock", "Modal"), so many records got nothing. Now only genres that aren't the record's Discogs genres or styles count as yours.
