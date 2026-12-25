@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.13.3] - 2026-12-25
+
+- Fixed: since 1.10.5 the Discogs import wrote a diagnostic text ("Discogs artist 12345", "Looks like a group or a single name"…) as the sort name of the artists of your Discogs collection, so they were listed in random order. The sort names are computed correctly again, and the wrong ones are repaired at the next import.
+
 ## [1.13.2] - 2026-12-23
 
 - Your genres for TIDAL albums: the TIDAL plugin gives all its tracks the genre "TIDAL", so its albums counted as already classified and got nothing. "TIDAL" (and the names of the other services) no longer counts as a genre: those albums now get yours next to it. It isn't used as anybody's favourite genre either.
