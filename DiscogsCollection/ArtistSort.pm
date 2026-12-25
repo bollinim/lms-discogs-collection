@@ -47,6 +47,23 @@ sub override {
 	return $overrides->{_key($name)};
 }
 
+sub _repairBogusSorts {
+	my $dbh = Slim::Schema->dbh;
+	my $artists = $dbh->selectall_arrayref('SELECT id, name, namesort FROM contributors') || [];
+	my $update = $dbh->prepare_cached('UPDATE contributors SET namesort = ? WHERE id = ?');
+	my $count = 0;
+
+	foreach (@$artists) {
+		my ($id, $name, $namesort) = @$_;
+		next unless Plugins::DiscogsCollection::API->isBogusSort($namesort);
+		$update->execute(Slim::Utils::Text::ignoreCaseArticles($name), $id);
+		$count++;
+	}
+
+	Slim::Schema->forceCommit if $count;
+	$log->warn("Repaired the sort names of $count artists") if $count;
+}
+
 # your exceptions apply to every artist: files, Discogs, other services
 sub _applyOverrides {
 	my ($overrides) = @_;
@@ -97,6 +114,10 @@ sub run { if (main::SCANNER) {
 	my $class = shift;
 
 	my $overrides = overrides();
+
+	# repair the sort names a bug of 1.10.5 - 1.13.2 wrote: back to the name, then sorted again below
+	eval { _repairBogusSorts() };
+	$log->error("Could not repair the sort names: $@") if $@;
 
 	my $overridden = eval { _applyOverrides($overrides) };
 	$log->error("Could not apply the sort name exceptions: $@") if $@;

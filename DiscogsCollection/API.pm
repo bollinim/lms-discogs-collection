@@ -392,11 +392,20 @@ sub artistSortName {
 	my $existing = eval {
 		Slim::Schema->dbh->selectrow_array('SELECT namesort FROM contributors WHERE name = ? LIMIT 1', undef, $name)
 	};
-	if ($existing && $existing ne Slim::Utils::Text::ignoreCaseArticles($name)) {
+	if ($existing && $existing ne Slim::Utils::Text::ignoreCaseArticles($name) && !$class->isBogusSort($existing)) {
 		return $sortNameCache{$key} = $existing;
 	}
 
-	return $sortNameCache{$key} = $class->_personSortName($name, $id);
+	# list context: _personSortName also returns the reason, which must not end up as the sort name
+	my ($sort) = $class->_personSortName($name, $id);
+	return $sortNameCache{$key} = $sort;
+}
+
+# Sort names written by mistake by versions 1.10.5 - 1.13.2: the reason instead of the name
+# ("DISCOGS ARTIST 12345", "LOOKS LIKE A GROUP OR A SINGLE NAME"...)
+sub isBogusSort {
+	my ($class, $sort) = @_;
+	return ($sort || '') =~ /^(?:DISCOGS ARTIST \d+|LOOKS LIKE A GROUP|GROUP ON DISCOGS|COULD NOT READ DISCOGS|NOT FOUND ON DISCOGS|LED BY |LEADER |DISCOGS SEARCH FAILED)/i ? 1 : 0;
 }
 
 # could this be "First Last"? Groups ("Simon & Garfunkel", "The Who", "Bill Evans Trio") can't
